@@ -13,6 +13,7 @@
       "Write(**/.envrc)"
     ]
   },
+  "model": "claude-fable-5[1m]",
   "hooks": {
     "PreToolUse": [
       {
@@ -40,10 +41,10 @@
   "effortLevel": "medium",
   "autoUpdatesChannel": "stable",
   "tui": "fullscreen",
+  "skipWorkflowUsageWarning": true,
   "theme": "auto",
   "skipAutoPermissionPrompt": true,
   "feedbackSurveyState": {
     "lastShownTime": 1754257352941
-  },
-  "skipWorkflowUsageWarning": true
+  }
 }
