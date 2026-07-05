@@ -136,6 +136,7 @@
 (require 'nh-lang-web)
 (require 'nh-lang-fish)
 (require 'nh-lang-markdown)
+(require 'nh-lang-mermaid)
 (require 'nh-lang-config)
 
 ;;;; Custom File

@@ -39,6 +39,25 @@
   ;; Hide markup characters for cleaner look
   (setq markdown-hide-markup nil))  ; Set to t if you want hidden markup
 
+;;;; Grip Preview
+;;
+;; grip-mode previews the buffer through GitHub's rendering API, so
+;; ```mermaid fenced blocks render as actual diagrams — the
+;; multimarkdown preview above shows them as plain code.
+;; Requires the grip CLI.  Install: brew install grip
+;;
+;; Toggle per-buffer with C-c C-c g (opens a live-updating browser tab).
+;;
+;; Note: unauthenticated GitHub API calls are rate-limited (~60/hour).
+;; If that bites, add a token to ~/.authinfo:
+;;   machine api.github.com login <user> password <token>
+;; and set grip-github-user / grip-github-password accordingly.
+
+(use-package grip-mode
+  :after markdown-mode
+  :bind (:map markdown-mode-command-map
+              ("g" . grip-mode)))
+
 ;;;; Document Margins (Gutters)
 ;;
 ;; Add left/right margins for comfortable reading, like we do for org-mode.
@@ -82,8 +101,12 @@
 ;;   C-c C-o     Open link at point (or obsidian-follow-link in vault)
 ;;
 ;; Preview:
-;;   C-c C-c p   Preview in browser
+;;   C-c C-c p   Preview in browser (multimarkdown)
 ;;   C-c C-c l   Live preview (if available)
+;;   C-c C-c g   Toggle grip-mode (GitHub-rendered preview, mermaid works)
+;;
+;; Code blocks:
+;;   C-c '       Edit fenced code block in its own mode (e.g. mermaid)
 
 (provide 'nh-lang-markdown)
 ;;; nh-lang-markdown.el ends here
