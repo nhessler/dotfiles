@@ -57,6 +57,17 @@ import add/remove match by exact string (`grep -qxF`/`-vxF`). Design call
 (2026-07-06): symlinks are plumbing, not interfaces — an import line records
 the real path, so re-pointing a symlinked project dir requires a re-add.
 
+**Import lines are always quoted — strict writer, tolerant reader (design
+call 2026-07-06).** Caddy tokenizes on whitespace, so spaced paths must be
+quoted; rather than quote conditionally, `_nh_caddy_import_line` (the ONLY
+constructor for import lines — never build one inline) always emits
+`import "<path>"` and rejects paths containing a double-quote or newline.
+Readers stay tolerant of hand-written unquoted lines: the add/new
+idempotency checks and remove match both forms (`grep -qxF -e quoted -e
+unquoted`), and `list` recognizes and unwraps both. The `--static` template
+quotes `root * "<path>"` for the same reason. Existing master import lines
+were migrated to the quoted form on 2026-07-06.
+
 ## Template Modes for `new`
 
 Three template variants, chosen by flags:
@@ -83,7 +94,8 @@ just trust the master file path.
 
 ## `nh caddy list` Output
 
-Greps the master Caddyfile for `^import .../Caddyfile.local$` lines, then
+Greps the master Caddyfile for `import` lines targeting a
+`Caddyfile.local` — quoted (canonical) or unquoted (hand-written) — then
 for each opens the file and extracts top-level site-block openers (lines
 that start with a non-comment non-whitespace char and end with `{`). Splits
 comma-separated domains.
@@ -106,12 +118,14 @@ For projects that already have a `Caddyfile.local` (checked into the repo,
 hand-written, or left behind by `nh caddy remove` without `--purge`).
 Pre-flight checks run before any writes: the local file must exist (error
 routes to `new`), the master must exist. Then appends the import line
-idempotently (exact-match guard — re-running prints "Import already present
-(no change)") and registers the project. No flags besides `--help`.
+idempotently (exact-match guard against both quoted and unquoted forms —
+re-running prints "Import already present (no change)") and registers the
+project. No flags besides `--help`.
 
 ## `nh caddy remove`
 
-Removes the import line from the master Caddyfile via `grep -vxF` to a temp
+Removes the import line from the master Caddyfile via `grep -vxF` (matching
+both the canonical quoted form and a hand-written unquoted one) to a temp
 file, then atomic `mv`. No regex hazards.
 
 By default, the project's `Caddyfile.local` is kept (might have hand-tuned
