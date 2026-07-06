@@ -14,12 +14,21 @@ blocks; the master file is just a thin index of imports.
 
 ```
 nh caddy new [project] [--domain D] [--port P] [--static]
+nh caddy add [project]
 nh caddy remove [project] [--purge]
 nh caddy list [--paths]
 nh caddy reload
 ```
 
 `rm` is an alias for `remove`. `ls` is an alias for `list`.
+
+`new` and `add` split by starting state, one intent each: `new` creates a
+`Caddyfile.local` from a template *and* imports it (fails if the file already
+exists); `add` imports an *existing* `Caddyfile.local` as-is (fails if it
+doesn't exist — it never generates, so it takes no template flags). Each
+command's precondition error points at the other. `add` and `remove` are
+exact inverses (import in / import out, file untouched by both); `new` and
+`remove --purge` are the outer pair (file + import).
 
 ## Project Resolution
 
@@ -37,8 +46,16 @@ candidates and suggests the explicit `org/name` syntax.
 If `<org>/<name>` is given, resolves directly to `~/Projects/<org>/<name>`
 with no ambiguity check.
 
-`nh caddy new` auto-registers the resolved (name, path) into the registry,
-so later `nh caddy remove <name>` works from any cwd.
+`nh caddy new` and `nh caddy add` auto-register the resolved (name, path)
+into the registry, so later `nh caddy remove <name>` works from any cwd.
+
+**Paths are always canonical (realpath).** Both `_nh_project_resolve` and
+`_nh_caddy_target` (cwd branch) resolve symlinks before emitting a path, so
+the same project produces byte-identical import lines no matter which door it
+enters through (registry, glob, or a symlinked cwd). This matters because
+import add/remove match by exact string (`grep -qxF`/`-vxF`). Design call
+(2026-07-06): symlinks are plumbing, not interfaces — an import line records
+the real path, so re-pointing a symlinked project dir requires a re-add.
 
 ## Template Modes for `new`
 
@@ -82,6 +99,15 @@ With `--paths`:
 ```
 
 Missing imported files (broken imports) are shown as `(missing)`.
+
+## `nh caddy add`
+
+For projects that already have a `Caddyfile.local` (checked into the repo,
+hand-written, or left behind by `nh caddy remove` without `--purge`).
+Pre-flight checks run before any writes: the local file must exist (error
+routes to `new`), the master must exist. Then appends the import line
+idempotently (exact-match guard — re-running prints "Import already present
+(no change)") and registers the project. No flags besides `--help`.
 
 ## `nh caddy remove`
 
@@ -167,15 +193,24 @@ nh caddy reload
 nh caddy remove vane           # leaves Caddyfile.local intact
 nh caddy reload
 ```
-Re-adding later: `nh caddy new vane --port 3000` will error because the file
-still exists — use `nh caddy remove vane --purge` first, or just edit the
-existing `Caddyfile.local` directly and re-add the import manually.
+Re-enable later with `nh caddy add vane` — it imports the existing file
+as-is. (`nh caddy new` would error because the file still exists, and its
+error message points at `add`.)
+
+### Adopt a project that already has a Caddyfile.local
+```
+nh caddy add vane
+nh caddy reload
+```
+Imports the existing file untouched and registers the project. Works for
+files checked into a repo, written by hand, or kept from an earlier
+`remove`.
 
 ## Key Files
 
 - `dot-config/fish/functions/_nh_caddy.fish` — main dispatcher and all
   caddy subcommand implementations (`_nh_caddy`, `_nh_caddy_new`,
-  `_nh_caddy_remove`, `_nh_caddy_list`, `_nh_caddy_reload`,
+  `_nh_caddy_add`, `_nh_caddy_remove`, `_nh_caddy_list`, `_nh_caddy_reload`,
   `_nh_caddy_target`, `_nh_caddy_master`, `_nh_caddy_help`).
 - `dot-config/fish/functions/_nh_project_resolve.fish` — project name → path.
 - `dot-config/fish/functions/_nh_project_register.fish` — adds to registry.
