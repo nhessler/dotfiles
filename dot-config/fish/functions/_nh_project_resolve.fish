@@ -6,6 +6,10 @@
 #   3. ~/Projects/*/$name         (one level deep, matching ~/Projects/<org>/<name>)
 #
 # Accepts "org/name" syntax for explicit targeting (skips ambiguity checks).
+#
+# Always echoes the canonical (realpath) form: consumers like nh caddy match
+# paths by exact string (import lines, registry entries), so symlinked
+# spellings of the same project must resolve identically.
 
 function _nh_project_resolve -a name
     if test -z "$name"
@@ -17,7 +21,7 @@ function _nh_project_resolve -a name
     if string match -q '*/*' -- $name
         set -l explicit "$HOME/Projects/$name"
         if test -d $explicit
-            echo $explicit
+            realpath $explicit
             return 0
         end
         echo "Project '$name' not found at $explicit" >&2
@@ -29,7 +33,7 @@ function _nh_project_resolve -a name
     if test -f $registry
         set -l hit (grep "^$name=" $registry | head -n1 | string replace -r '^[^=]+=' '')
         if test -n "$hit"; and test -d "$hit"
-            echo $hit
+            realpath $hit
             return 0
         end
     end
@@ -37,7 +41,7 @@ function _nh_project_resolve -a name
     # Direct child of ~/Projects (usually an org dir, but supports flat layouts).
     set -l direct "$HOME/Projects/$name"
     if test -d $direct
-        echo $direct
+        realpath $direct
         return 0
     end
 
@@ -51,7 +55,7 @@ function _nh_project_resolve -a name
     end
 
     if test (count $found) -eq 1
-        echo $found[1]
+        realpath $found[1]
         return 0
     else if test (count $found) -gt 1
         echo "Ambiguous project '$name'. Matches:" >&2
