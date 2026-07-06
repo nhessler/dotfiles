@@ -92,6 +92,19 @@ function _nh_caddy_target -a project_arg
     echo (basename $resolved)\t$resolved
 end
 
+# Serialize the master-Caddyfile import line for a Caddyfile.local path.
+# The ONLY constructor writers may use: always quotes, so spaced paths are
+# valid Caddy syntax and every writer emits byte-identical lines (add/remove
+# match by exact string). Readers stay tolerant of hand-written unquoted
+# lines — see the grep -e pairs in new/add/remove and the list regex.
+function _nh_caddy_import_line -a local_file
+    if string match -rq '["\n]' -- $local_file
+        echo "Cannot serialize path for Caddyfile import (contains a quote or newline): $local_file" >&2
+        return 1
+    end
+    echo "import \"$local_file\""
+end
+
 function _nh_caddy_new
     set -l project ""
     set -l domain ""
@@ -138,10 +151,25 @@ function _nh_caddy_new
         set domain "$name.test"
     end
 
+    # Hostnames can never contain whitespace — this is invalid input, not a
+    # quoting problem. Catches spaced project names via the derived default.
+    if string match -rq '\s' -- $domain
+        echo "Domain '$domain' contains whitespace — not a valid hostname." >&2
+        echo "Pass an explicit domain: nh caddy new $name --domain <host>" >&2
+        return 1
+    end
+
     set -l local_file "$path/Caddyfile.local"
     if test -e $local_file
         echo "Caddyfile.local already exists at $local_file" >&2
         echo "To import it as-is, run: nh caddy add $name" >&2
+        return 1
+    end
+
+    # Serialize the import line up front so an unserializable path fails
+    # before any file is written.
+    set -l import_line (_nh_caddy_import_line $local_file)
+    if test $status -ne 0
         return 1
     end
 
@@ -156,7 +184,7 @@ function _nh_caddy_new
     else if test $static_mode -eq 1
         set template "$domain {
     tls internal
-    root * $path
+    root * \"$path\"
     file_server
 }
 "
@@ -170,7 +198,7 @@ function _nh_caddy_new
 #
 # $domain {
 #     tls internal
-#     root * $path
+#     root * \"$path\"
 #     file_server
 # }
 "
@@ -187,8 +215,8 @@ function _nh_caddy_new
         return 1
     end
 
-    set -l import_line "import $local_file"
-    if grep -qxF -- $import_line $master 2>/dev/null
+    # Present in either canonical (quoted) or legacy unquoted form counts.
+    if grep -qxF -e $import_line -e "import $local_file" $master 2>/dev/null
         echo "Import already present in $master (no change)"
     else
         echo $import_line >> $master
@@ -243,8 +271,13 @@ function _nh_caddy_add
         return 1
     end
 
-    set -l import_line "import $local_file"
-    if grep -qxF -- $import_line $master 2>/dev/null
+    set -l import_line (_nh_caddy_import_line $local_file)
+    if test $status -ne 0
+        return 1
+    end
+
+    # Present in either canonical (quoted) or legacy unquoted form counts.
+    if grep -qxF -e $import_line -e "import $local_file" $master 2>/dev/null
         echo "Import already present in $master (no change)"
     else
         echo $import_line >> $master
@@ -295,10 +328,16 @@ function _nh_caddy_remove
         return 1
     end
 
-    set -l import_line "import $local_file"
-    if grep -qxF -- $import_line $master 2>/dev/null
+    set -l import_line (_nh_caddy_import_line $local_file)
+    if test $status -ne 0
+        return 1
+    end
+
+    # Strip the import in either canonical (quoted) or legacy unquoted form.
+    set -l legacy_line "import $local_file"
+    if grep -qxF -e $import_line -e $legacy_line $master 2>/dev/null
         set -l tmp (mktemp)
-        grep -vxF -- $import_line $master > $tmp
+        grep -vxF -e $import_line -e $legacy_line $master > $tmp
         mv $tmp $master
         echo "Removed import from $master"
     else
@@ -339,8 +378,9 @@ function _nh_caddy_list
         return 1
     end
 
-    # Imports look like: `import /abs/path/Caddyfile.local`
-    set -l imports (grep -E '^import [^[:space:]]+/Caddyfile\.local$' $master 2>/dev/null | string replace -r '^import ' '')
+    # Imports look like: `import "/abs/path/Caddyfile.local"` (canonical,
+    # quoted) or `import /abs/path/Caddyfile.local` (legacy/hand-written).
+    set -l imports (grep -E '^import ("[^"]+/Caddyfile\.local"|[^[:space:]]+/Caddyfile\.local)$' $master 2>/dev/null | string replace -r '^import ' '' | string trim -c '"')
 
     if test (count $imports) -eq 0
         echo "No projects imported in $master"
