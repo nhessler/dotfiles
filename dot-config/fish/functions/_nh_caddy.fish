@@ -4,6 +4,7 @@
 # master Caddyfile.
 #
 #   nh caddy new [project] [--domain D] [--port P] [--static]
+#   nh caddy add [project]
 #   nh caddy remove [project] [--purge]
 #   nh caddy list [--paths]
 #   nh caddy reload
@@ -26,6 +27,7 @@ function _nh_caddy_help
     echo ""
     echo "Commands:"
     echo "  new [project]       Create Caddyfile.local and add import to master"
+    echo "  add [project]       Import an existing Caddyfile.local into the master"
     echo "  remove [project]    Remove import from master (use --purge to also delete the file)"
     echo "  list                List projects currently imported into the master Caddyfile"
     echo "  reload              Gracefully reload the running Caddy server"
@@ -53,6 +55,8 @@ function _nh_caddy
     switch "$subcmd"
         case new
             _nh_caddy_new $args
+        case add
+            _nh_caddy_add $args
         case remove rm
             _nh_caddy_remove $args
         case list ls
@@ -135,7 +139,7 @@ function _nh_caddy_new
     set -l local_file "$path/Caddyfile.local"
     if test -e $local_file
         echo "Caddyfile.local already exists at $local_file" >&2
-        echo "Edit it directly, or run: nh caddy remove $name --purge" >&2
+        echo "To import it as-is, run: nh caddy add $name" >&2
         return 1
     end
 
@@ -193,6 +197,62 @@ function _nh_caddy_new
 
     echo ""
     echo "Next: edit $local_file, then run: nh caddy reload"
+end
+
+function _nh_caddy_add
+    set -l project ""
+
+    for arg in $argv
+        switch $arg
+            case --help -h
+                _nh_caddy_help
+                return 0
+            case '-*'
+                echo "nh caddy add: unknown option '$arg'" >&2
+                return 1
+            case '*'
+                if test -n "$project"
+                    echo "nh caddy add: too many arguments" >&2
+                    return 1
+                end
+                set project $arg
+        end
+    end
+
+    set -l target (_nh_caddy_target $project)
+    if test $status -ne 0
+        return 1
+    end
+
+    set -l name (echo $target | cut -f1)
+    set -l path (echo $target | cut -f2)
+
+    set -l local_file "$path/Caddyfile.local"
+    if not test -f $local_file
+        echo "No Caddyfile.local at $local_file" >&2
+        echo "To create one, run: nh caddy new $name" >&2
+        return 1
+    end
+
+    set -l master (_nh_caddy_master)
+    if not test -f $master
+        echo "Master Caddyfile not found: $master" >&2
+        echo "Set NH_CADDY_FILE or create the file, then re-run." >&2
+        return 1
+    end
+
+    set -l import_line "import $local_file"
+    if grep -qxF -- $import_line $master 2>/dev/null
+        echo "Import already present in $master (no change)"
+    else
+        echo $import_line >> $master
+        echo "Appended import to $master"
+    end
+
+    _nh_project_register $name $path
+
+    echo ""
+    echo "Next: run: nh caddy reload"
 end
 
 function _nh_caddy_remove
