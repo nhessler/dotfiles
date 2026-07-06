@@ -151,6 +151,14 @@ function _nh_caddy_new
         set domain "$name.test"
     end
 
+    # Hostnames can never contain whitespace — this is invalid input, not a
+    # quoting problem. Catches spaced project names via the derived default.
+    if string match -rq '\s' -- $domain
+        echo "Domain '$domain' contains whitespace — not a valid hostname." >&2
+        echo "Pass an explicit domain: nh caddy new $name --domain <host>" >&2
+        return 1
+    end
+
     set -l local_file "$path/Caddyfile.local"
     if test -e $local_file
         echo "Caddyfile.local already exists at $local_file" >&2

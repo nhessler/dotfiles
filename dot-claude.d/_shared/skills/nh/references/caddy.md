@@ -79,6 +79,9 @@ Three template variants, chosen by flags:
 | Neither | Commented examples (both patterns shown, user fills in) |
 
 Domain defaults to `<project>.test`. Override with `--domain <host>`.
+Domains containing whitespace are rejected outright (hostnames can't have
+spaces — this also catches spaced project names via the derived default;
+pass `--domain` explicitly for those).
 
 All templates include `tls internal` for Caddy's local CA.
 
