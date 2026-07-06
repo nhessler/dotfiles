@@ -74,9 +74,11 @@ function _nh_caddy
 end
 
 # Resolve "project arg or cwd" → (name, path). Echoes "name<TAB>path".
+# Paths are canonical (realpath) so import lines in the master Caddyfile
+# match exactly regardless of which symlinked spelling the project came in as.
 function _nh_caddy_target -a project_arg
     if test -z "$project_arg"
-        set -l path (pwd)
+        set -l path (realpath (pwd))
         echo (basename $path)\t$path
         return 0
     end
