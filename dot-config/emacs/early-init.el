@@ -66,6 +66,29 @@
 
 (setq frame-inhibit-implied-resize t)
 
+;;;; Native Compilation: gcc Library Path (macOS + Homebrew)
+;;
+;; libgccjit shells out to the gcc driver, whose linker step needs
+;; libemutls_w.a from inside the gcc keg. Homebrew keg paths are
+;; versioned, so we resolve them through the `current' symlinks plus a
+;; wildcard rather than hardcoding a gcc version — a brew upgrade of
+;; gcc (15 → 16) removed the old keg and broke every fresh native
+;; compile with "ld: library 'emutls_w' not found" (2026-07-06).
+;;
+;; Must run early: package native-compilation can start before init.el
+;; finishes. Subprocesses doing async compilation inherit this env.
+
+(when (and (eq system-type 'darwin)
+           (native-comp-available-p))
+  (let* ((gcc-lib "/opt/homebrew/opt/gcc/lib/gcc/current")
+         (jit-lib "/opt/homebrew/opt/libgccjit/lib/gcc/current")
+         (emutls-dir (car (file-expand-wildcards
+                           (concat gcc-lib "/gcc/*-apple-darwin*/[0-9]*")))))
+    (setenv "LIBRARY_PATH"
+            (mapconcat #'identity
+                       (delq nil (list gcc-lib jit-lib emutls-dir))
+                       ":"))))
+
 ;;;; Performance: Bidirectional Text
 ;;
 ;; Emacs supports bidirectional text (mixing left-to-right and right-to-left
