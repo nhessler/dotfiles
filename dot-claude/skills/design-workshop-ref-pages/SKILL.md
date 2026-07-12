@@ -94,9 +94,15 @@ runs at **parse time**, before them.
 </script>
 ```
 
-Put pages under a `ref/` directory near the real pages plus an
-`index.astro` linking them, titled `REF — <state>`, with an on-page
-"REF page · scratch" banner.
+Put all workshop pages under a **top-level `/ref` route tree that
+mirrors the real routes** they workshop (`/ref/cfp/review/tally` ⇄
+`/cfp/review/tally`), with `/ref/index.astro` a grouped link list of
+every workshop set. Title each `REF — <state>` with an on-page "REF
+page · scratch" banner. **Gitignore the whole tree**
+(`**/src/pages/ref/`) so it can never be committed or deployed — one
+place to find them, one directory to delete, one ignore line. (Mirroring
+routes keeps relative imports at the same depth as the real page, so
+components mount unchanged.)
 
 ### B. Server-rendered apps (Rails / Phoenix / Django / SSR)
 
@@ -121,10 +127,15 @@ move — do NOT hunt for client script tricks:
 Iterate on the **shared components** (never the REF page's own markup)
 until the user is happy. Then:
 
-- **Static/client stacks: delete the `ref/` directory before cutover** —
-  anything under `src/pages/` builds into the deployed site. Note
-  "deleted before cutover" in the creating commit's message so the
-  obligation is on the record.
+- **Static/client stacks: gitignore the `/ref` tree, and remove it
+  before merge.** Anything under `src/pages/` builds into the deployed
+  site, so gitignoring (`**/src/pages/ref/`) is the hard guarantee it
+  never ships even if you forget to clean up; deleting the directory is
+  the routine cleanup done as part of — but before — each merge. The
+  pages are dev-only and untracked, so the only tracked artifact is the
+  gitignore line. (Do NOT rely on "delete before cutover" alone — an
+  untracked-but-on-disk page still serves in dev and is easy to forget;
+  the gitignore is what makes it safe.)
 - **Server stacks: dev-env-gated routes/previews may stay** — they never
   ship — but keep them healthy or delete them once stale.
 
