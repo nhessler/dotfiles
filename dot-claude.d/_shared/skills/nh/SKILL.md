@@ -1,6 +1,6 @@
 ---
 name: nh
-description: Nathan's personal CLI helper (nh command) for dotfiles management — subcommands for setup, outdated, update, sync, add-keys, claude, caddy, and projects.
+description: Nathan's personal CLI helper (nh command) for dotfiles management — subcommands for setup, outdated, update, sync, add-keys, claude, caddy, projects, and wave.
 trigger: when the user mentions nh, dotfiles management, SSH key issues, outdated packages, upgrading packages, project listing, or system setup. For nh claude / multi-account specifics read references/claude.md; for nh caddy specifics read references/caddy.md; for nh sync specifics read references/sync.md.
 ---
 
@@ -44,6 +44,12 @@ Manages per-project `Caddyfile.local` imports against a master Caddyfile. Subcom
 
 ### nh projects
 Lists projects under `~/Projects/<org>/<name>`. With no args, prints all projects as `<org>/<name>`. With an org argument, scopes to that org and prints just `<name>`. `--paths` adds the full filesystem path (tab-separated).
+
+### nh wave
+Elgato Wave XLR / Wave Link helpers. Subcommands:
+
+- **`nh wave leds [--show]`** — sets the Wave XLR LED indicator colors to the Monokai palette (general = blue `#66D9EF`, mute = pink `#F92672`, gain reduction = orange `#FD971F`) by patching Wave Link 3's `config.json` and restarting Wave Link so the colors reach the hardware. `--show` prints current colors without changing anything. Run it whenever the ring resets to default (a known Wave Link 3.x persistence bug: colors live in the config but only reach the device on app launch, and Wave Link rewrites the file on exit — so the command quits the app, patches while closed, then relaunches). Timestamped backups land in `~/.local/state/nh/wave-leds/`. The app must be **"Elgato Wave Link"** (`open -a "Elgato Wave Link"`), not `/Applications/Wave.app`.
+- **`nh wave fix`** (alias `reinstall`) — `brew reinstall elgato-wave-link`. The cask is `auto_updates`, so the app self-updates and occasionally removes itself without cleanly reinstalling; this restores it. Settings/LED colors are preserved (they live in Application Support, not the `.app`).
 
 ## Key Files
 - `dot-config/fish/functions/nh.fish` — main dispatcher

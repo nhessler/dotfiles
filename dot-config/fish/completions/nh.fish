@@ -1,7 +1,7 @@
 # Completions for nh command
 complete -c nh -f
 
-set -l top_cmds setup outdated update sync add-keys claude caddy projects help
+set -l top_cmds setup outdated update sync add-keys claude caddy projects wave help
 
 # Top-level subcommands
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a setup -d "Run the dotfiles setup script"
@@ -12,7 +12,14 @@ complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a add-keys -d "Ad
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a claude -d "Open Claude Code in a named tab"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a caddy -d "Manage per-project Caddyfile.local imports"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a projects -d "List projects under ~/Projects/<org>/<name>"
+complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a wave -d "Wave XLR helpers: leds (set colors), fix (reinstall)"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a help -d "Show help message"
+
+# wave sub-subcommands
+set -l wave_subs leds fix reinstall help
+complete -c nh -n "__fish_seen_subcommand_from wave; and not __fish_seen_subcommand_from $wave_subs" -a leds -d "Set Wave XLR LED colors (Monokai) and restart Wave Link"
+complete -c nh -n "__fish_seen_subcommand_from wave; and not __fish_seen_subcommand_from $wave_subs" -a fix -d "Reinstall Wave Link (recover after a self-update removes it)"
+complete -c nh -n "__fish_seen_subcommand_from wave; and __fish_seen_subcommand_from leds" -l show -d "Print current LED colors without changing them"
 
 # sync sub-subcommands
 complete -c nh -n "__fish_seen_subcommand_from sync; and not __fish_seen_subcommand_from keep remove skipped reset" -a keep -d "Find installed-but-not-tracked items (default)"
