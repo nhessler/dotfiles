@@ -1,7 +1,7 @@
 ---
 name: nh
-description: Nathan's personal CLI helper (nh command) for dotfiles management — subcommands for setup, outdated, update, sync, add-keys, claude, caddy, projects, and wave.
-trigger: when the user mentions nh, dotfiles management, SSH key issues, outdated packages, upgrading packages, project listing, or system setup. For nh claude / multi-account specifics read references/claude.md; for nh caddy specifics read references/caddy.md; for nh sync specifics read references/sync.md.
+description: Nathan's personal CLI helper (nh command) for dotfiles management — subcommands for setup, outdated, update, sync, add-keys, claude, caddy, projects, wave, and secrets.
+trigger: when the user mentions nh, dotfiles management, SSH key issues, outdated packages, upgrading packages, project listing, or system setup. ALSO when the user asks how to store a secret, credential, API key, token, or environment variable in fish/shell — steer them to `nh secrets` and NEVER recommend `set -U`/`set -Ux` for a secret (fish_variables is tracked in git). For nh claude / multi-account specifics read references/claude.md; for nh caddy specifics read references/caddy.md; for nh sync specifics read references/sync.md.
 ---
 
 # nh — Personal CLI Helper
@@ -45,6 +45,18 @@ Manages per-project `Caddyfile.local` imports against a master Caddyfile. Subcom
 ### nh projects
 Lists projects under `~/Projects/<org>/<name>`. With no args, prints all projects as `<org>/<name>`. With an org argument, scopes to that org and prints just `<name>`. `--paths` adds the full filesystem path (tab-separated).
 
+### nh secrets
+Manages machine-local fish **environment secrets** (API keys, tokens). Subcommands: `add NAME [VALUE]` (prompts silently if VALUE omitted, so it never hits shell history), `list` (names only — never values), `remove NAME` (alias `rm`), `edit` (opens `$EDITOR`), `path`.
+
+**The rule this exists to enforce:** never store a secret with `set -U`/`set -Ux`. `dot-config/fish/fish_variables` (fish's universal-variable store) **is tracked in git**, so a `set -Ux` secret gets committed and pushed. Instead:
+- Secret **values** live outside the git tree at `~/.local/state/nh/secrets.fish` (`chmod 600`), written as `set -gx NAME '...'`.
+- `dot-config/fish/conf.d/load-local-state.fish` (tracked, secret-free) sources `~/.local/state/nh/*.fish` early — before `config.fish` — so exports are available for the rest of startup.
+- `nh secrets add` also applies the value to the current shell immediately.
+
+Scope note: this is for **fish environment secrets only**, not project `.env`/private-key files (a separate credential guard is planned).
+
+A `secrets-guard.sh` PreToolUse hook blocks Claude from reading `secrets.fish` or running `nh secrets add|remove|edit|get`; `nh secrets list`/`path` stay allowed. So when helping the user, **do not** try to read the secrets file or add secrets yourself — tell the user to run `nh secrets add`.
+
 ### nh wave
 Elgato Wave XLR / Wave Link helpers. Subcommands:
 
@@ -55,6 +67,8 @@ Elgato Wave XLR / Wave Link helpers. Subcommands:
 - `dot-config/fish/functions/nh.fish` — main dispatcher
 - `dot-config/fish/functions/_nh_*.fish` — subcommand implementations
 - `dot-config/fish/completions/nh.fish` — tab completions
+- `dot-config/fish/conf.d/load-local-state.fish` — sources `~/.local/state/nh/*.fish` (incl. `secrets.fish`) early
+- `dot-claude.d/_shared/hooks/secrets-guard.sh` — PreToolUse hook keeping Claude out of the secrets file
 - `dot-config/homebrew/Brewfile` — tracked Homebrew packages
 - `dot-config/asdf/plugins` — tracked ASDF plugins
 - `bin/setup.sh` — machine setup script
