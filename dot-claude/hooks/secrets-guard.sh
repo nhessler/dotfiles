@@ -1,0 +1,1 @@
+../../dot-claude.d/_shared/hooks/secrets-guard.sh

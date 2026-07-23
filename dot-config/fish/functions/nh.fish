@@ -30,6 +30,8 @@ function nh -d "Nathan Hessler's personal CLI helper"
             _nh_caddy $args
         case projects
             _nh_projects $args
+        case secrets
+            _nh_secrets $args
         case wave
             _nh_wave $args
         case help -h --help
@@ -56,6 +58,7 @@ function _nh_help
     echo "  claude      Open Claude Code in a named tab"
     echo "  caddy       Manage per-project Caddyfile.local imports"
     echo "  projects    List projects under ~/Projects/<org>/<name>"
+    echo "  secrets     Manage machine-local fish env secrets (add/list/remove)"
     echo "  wave        Wave XLR helpers: leds (set colors), fix (reinstall)"
     echo "  help        Show this help message"
     echo ""
