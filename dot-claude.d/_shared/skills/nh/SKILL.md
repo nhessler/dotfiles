@@ -46,7 +46,9 @@ Manages per-project `Caddyfile.local` imports against a master Caddyfile. Subcom
 Lists projects under `~/Projects/<org>/<name>`. With no args, prints all projects as `<org>/<name>`. With an org argument, scopes to that org and prints just `<name>`. `--paths` adds the full filesystem path (tab-separated).
 
 ### nh secrets
-Manages machine-local fish **environment secrets** (API keys, tokens). Subcommands: `add NAME [VALUE]` (prompts silently if VALUE omitted, so it never hits shell history), `list` (names only — never values), `remove NAME` (alias `rm`), `edit` (opens `$EDITOR`), `path`.
+Manages machine-local fish **environment secrets** (API keys, tokens). Subcommands: `add NAME [VALUE]` (prompts silently if VALUE omitted, so it never hits shell history), `list` (names only — never values), `remove NAME` (alias `rm`), `edit` (opens `$EDITOR`, then re-sources into the current shell), `reload` (re-source the file into the current shell — for values added/changed in another tab), `path`.
+
+`add`/`remove` already update the current shell (`set -gx`/`set -e`) and future shells (the conf.d loader). `reload`/`edit` re-source on demand; note re-sourcing applies adds/changes but can't unset entries removed elsewhere (those clear on a new shell). Cross-shell live propagation is intentionally not done — that would mean `set -U` (tracked) or per-prompt polling.
 
 **The rule this exists to enforce:** never store a secret with `set -U`/`set -Ux`. `dot-config/fish/fish_variables` (fish's universal-variable store) **is tracked in git**, so a `set -Ux` secret gets committed and pushed. Instead:
 - Secret **values** live outside the git tree at `~/.local/state/nh/secrets.fish` (`chmod 600`), written as `set -gx NAME '...'`.

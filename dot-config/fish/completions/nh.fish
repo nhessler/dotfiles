@@ -23,11 +23,12 @@ complete -c nh -n "__fish_seen_subcommand_from wave; and not __fish_seen_subcomm
 complete -c nh -n "__fish_seen_subcommand_from wave; and __fish_seen_subcommand_from leds" -l show -d "Print current LED colors without changing them"
 
 # secrets sub-subcommands
-set -l secrets_subs add list ls remove rm edit path help
+set -l secrets_subs add list ls remove rm edit reload path help
 complete -c nh -n "__fish_seen_subcommand_from secrets; and not __fish_seen_subcommand_from $secrets_subs" -a add -d "Add/update a secret (prompts silently)"
 complete -c nh -n "__fish_seen_subcommand_from secrets; and not __fish_seen_subcommand_from $secrets_subs" -a list -d "List secret names (never values)"
 complete -c nh -n "__fish_seen_subcommand_from secrets; and not __fish_seen_subcommand_from $secrets_subs" -a remove -d "Remove a secret"
 complete -c nh -n "__fish_seen_subcommand_from secrets; and not __fish_seen_subcommand_from $secrets_subs" -a edit -d "Open the secrets file in \$EDITOR"
+complete -c nh -n "__fish_seen_subcommand_from secrets; and not __fish_seen_subcommand_from $secrets_subs" -a reload -d "Re-source the secrets file into the current shell"
 complete -c nh -n "__fish_seen_subcommand_from secrets; and not __fish_seen_subcommand_from $secrets_subs" -a path -d "Print the secrets file path"
 # secrets remove — complete NAME from existing secret names
 complete -c nh -n "__fish_seen_subcommand_from secrets; and __fish_seen_subcommand_from remove rm" -a "(nh secrets list 2>/dev/null)" -d "secret"
