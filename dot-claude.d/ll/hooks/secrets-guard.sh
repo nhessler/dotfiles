@@ -1,0 +1,1 @@
+../../_shared/hooks/secrets-guard.sh

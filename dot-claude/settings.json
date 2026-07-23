@@ -10,7 +10,10 @@
       "Write(**/.env)",
       "Read(**/.envrc)",
       "Edit(**/.envrc)",
-      "Write(**/.envrc)"
+      "Write(**/.envrc)",
+      "Read(**/secrets.fish)",
+      "Edit(**/secrets.fish)",
+      "Write(**/secrets.fish)"
     ]
   },
   "hooks": {
@@ -21,6 +24,15 @@
           {
             "type": "command",
             "command": "$CLAUDE_CONFIG_DIR/hooks/bash-guard.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$CLAUDE_CONFIG_DIR/hooks/secrets-guard.sh"
           }
         ]
       }
