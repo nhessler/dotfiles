@@ -26,6 +26,8 @@ function _nh_secrets
             _nh_secrets_remove $args
         case edit
             _nh_secrets_edit $args
+        case reload
+            _nh_secrets_reload $args
         case path
             _nh_secrets_path $args
         case help -h --help ''
@@ -54,7 +56,8 @@ function _nh_secrets_help
     echo "  add NAME [VALUE]   Add/update a secret (prompts silently if VALUE omitted)"
     echo "  list               List secret names (never prints values)"
     echo "  remove NAME        Remove a secret (alias: rm)"
-    echo "  edit               Open the secrets file in \$EDITOR"
+    echo "  edit               Open the secrets file in \$EDITOR (reloads current shell)"
+    echo "  reload             Re-source the secrets file into the current shell"
     echo "  path               Print the secrets file path"
     echo "  help               Show this help message"
     echo ""
@@ -193,6 +196,35 @@ function _nh_secrets_edit
     test -n "$editor"; or set editor vi
     $editor $file
     chmod 600 $file
+    # Pick up added/changed values in the current shell. Removals won't unset
+    # here (re-sourcing can't detect deletions) — a new shell will clear them.
+    _nh_secrets_source
+    echo "Reloaded edited secrets into the current shell."
+end
+
+# Source the secrets file into the current shell. Applies set -gx adds/changes;
+# does NOT unset vars removed from the file (re-sourcing can't detect deletions).
+function _nh_secrets_source
+    set -l file (_nh_secrets_file)
+    test -f $file; or return 1
+    source $file
+end
+
+function _nh_secrets_reload
+    if contains -- --help $argv; or contains -- -h $argv
+        echo "Usage: nh secrets reload"
+        echo ""
+        echo "Re-source the secrets file into the current shell — picks up values"
+        echo "added or changed in another tab or via 'nh secrets edit'. Entries"
+        echo "removed elsewhere won't unset until you open a new shell."
+        return 0
+    end
+    if not _nh_secrets_source
+        echo "nh secrets reload: no secrets file yet" >&2
+        return 1
+    end
+    echo "Reloaded secrets into the current shell."
+    echo "(Adds/changes apply; entries removed elsewhere clear on next shell.)"
 end
 
 function _nh_secrets_path
