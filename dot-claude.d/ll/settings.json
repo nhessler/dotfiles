@@ -4,13 +4,10 @@
     "deny": [
       "Read(**/.env)",
       "Edit(**/.env)",
-      "Write(**/.env)",
       "Read(**/.envrc)",
       "Edit(**/.envrc)",
-      "Write(**/.envrc)",
       "Read(**/secrets.fish)",
-      "Edit(**/secrets.fish)",
-      "Write(**/secrets.fish)"
+      "Edit(**/secrets.fish)"
     ]
   },
   "hooks": {
