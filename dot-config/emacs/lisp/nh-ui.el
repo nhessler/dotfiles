@@ -30,15 +30,16 @@
 ;;   (font-family-list)
 ;;
 ;; To test if a specific font exists:
-;;   (find-font (font-spec :name "MesloLGM Nerd Font Mono"))
+;;   (find-font (font-spec :name "MesloLGMDZ Nerd Font Mono"))
 
 (defvar nh/font-candidates
-  '("MesloLGM Nerd Font Mono"    ; Primary choice
-    "MesloLGS Nerd Font Mono"    ; Alternative Meslo variant
-    "FiraCode Nerd Font Mono"    ; Popular coding font
-    "JetBrainsMono Nerd Font"    ; JetBrains' coding font
-    "Hack Nerd Font Mono"        ; Clean, readable
-    "Menlo")                     ; macOS fallback (not Nerd Font)
+  '("MonaspiceAr Nerd Font Mono"  ; Primary — Monaspace Argon, matches Ghostty
+    "MesloLGMDZ Nerd Font Mono"   ; Meslo, dotted zero
+    "MesloLGM Nerd Font Mono"     ; Meslo, undotted zero
+    "FiraCode Nerd Font Mono"     ; Popular coding font
+    "JetBrainsMono Nerd Font"     ; JetBrains' coding font
+    "Hack Nerd Font Mono"         ; Clean, readable
+    "Menlo")                      ; macOS fallback (not Nerd Font)
   "List of fonts to try, in order of preference.
 The first available font will be used.")
 
