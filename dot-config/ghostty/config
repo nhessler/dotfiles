@@ -1,9 +1,4 @@
-font-family = "MonaspiceAr Nerd Font Mono"
-
-# Monaspace puts TEXTURE HEALING in `calt` and code ligatures in `liga`.
-# So disable `liga` only — Ghostty's docs suggest `-calt` for ligatures, but
-# that would switch off healing too, which is the reason to use Monaspace.
-font-feature = -liga
+font-family = "MesloLGMDZ Nerd Font Mono"
 theme = "Monokai Classic"
 
 # Auto-install Ghostty terminfo on remote hosts via `ssh` from interactive

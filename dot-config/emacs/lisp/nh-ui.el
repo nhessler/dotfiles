@@ -33,13 +33,13 @@
 ;;   (find-font (font-spec :name "MesloLGMDZ Nerd Font Mono"))
 
 (defvar nh/font-candidates
-  '("MonaspiceAr Nerd Font Mono"  ; Primary — Monaspace Argon, matches Ghostty
-    "MesloLGMDZ Nerd Font Mono"   ; Meslo, dotted zero
-    "MesloLGM Nerd Font Mono"     ; Meslo, undotted zero
-    "FiraCode Nerd Font Mono"     ; Popular coding font
-    "JetBrainsMono Nerd Font"     ; JetBrains' coding font
-    "Hack Nerd Font Mono"         ; Clean, readable
-    "Menlo")                      ; macOS fallback (not Nerd Font)
+  '("MesloLGMDZ Nerd Font Mono"  ; Primary — matches Ghostty (DZ = dotted zero)
+    "MesloLGSDZ Nerd Font Mono"  ; Alternative Meslo, also dotted zero
+    "MesloLGM Nerd Font Mono"    ; Same font, undotted zero (fallback)
+    "FiraCode Nerd Font Mono"    ; Popular coding font
+    "JetBrainsMono Nerd Font"    ; JetBrains' coding font
+    "Hack Nerd Font Mono"        ; Clean, readable
+    "Menlo")                     ; macOS fallback (not Nerd Font)
   "List of fonts to try, in order of preference.
 The first available font will be used.")
 
