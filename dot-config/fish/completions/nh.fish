@@ -66,18 +66,18 @@ complete -c nh -n "__fish_seen_subcommand_from claude; and __fish_seen_subcomman
 
 # caddy sub-subcommands
 set -l caddy_subs new add remove rm list ls reload help
-complete -c nh -n "__fish_seen_subcommand_from caddy; and not __fish_seen_subcommand_from $caddy_subs" -a new -d "Create Caddyfile.local and add import to master"
-complete -c nh -n "__fish_seen_subcommand_from caddy; and not __fish_seen_subcommand_from $caddy_subs" -a add -d "Import an existing Caddyfile.local into the master"
+complete -c nh -n "__fish_seen_subcommand_from caddy; and not __fish_seen_subcommand_from $caddy_subs" -a add -d "Link a project's Caddyfile.local into the master (generates one if absent)"
 complete -c nh -n "__fish_seen_subcommand_from caddy; and not __fish_seen_subcommand_from $caddy_subs" -a remove -d "Remove import from master (use --purge to also delete file)"
 complete -c nh -n "__fish_seen_subcommand_from caddy; and not __fish_seen_subcommand_from $caddy_subs" -a list -d "List projects currently imported into the master Caddyfile"
 complete -c nh -n "__fish_seen_subcommand_from caddy; and not __fish_seen_subcommand_from $caddy_subs" -a reload -d "Gracefully reload the running Caddy server"
 complete -c nh -n "__fish_seen_subcommand_from caddy; and not __fish_seen_subcommand_from $caddy_subs" -a help -d "Show caddy command help"
 
-# caddy new/add/remove project name completion + flags
+# caddy add/remove project name completion + flags
 complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from new add remove rm" -a "(nh projects)" -d "project"
-complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from new" -l domain -x -d "Domain to serve"
-complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from new" -l port -x -d "Reverse-proxy target port"
-complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from new" -l static -d "Generate a file_server template"
+complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from add new" -l domain -x -d "Domain to serve"
+complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from add new" -l port -x -d "Reverse-proxy target port"
+complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from add new" -l static -d "Generate a file_server template"
+complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from add new" -l force -d "Regenerate Caddyfile.local even if it exists"
 complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from remove rm" -l purge -d "Also delete the Caddyfile.local"
 complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from list ls" -l paths -d "Include the Caddyfile.local path"
 
