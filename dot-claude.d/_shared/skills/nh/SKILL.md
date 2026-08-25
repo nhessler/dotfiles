@@ -8,6 +8,32 @@ trigger: when the user mentions nh, dotfiles management, SSH key issues, outdate
 
 `nh` is a Fish shell command with subcommands for managing the dotfiles system.
 
+## Design Language
+
+`nh` is an umbrella **namespace**, not one unified CLI — `nh caddy` and `nh claude`
+are effectively different tools sharing a prefix, and their *domain* verbs are free
+to differ (`map`, `leds`, `reload`).
+
+What stays consistent is the **chrome** — what gets typed reflexively in every group:
+
+- `list` (alias `ls`), `remove` (alias `rm`), `add`, `help`/`-h`/`--help`
+- `add` means "make this thing exist in the system"; `remove` is its inverse.
+  Verb pairs must be symmetric — that's why `add`/`remove` beat `set`/`remove`
+  (a `set` would need `unset`, breaking chrome shared with `nh caddy`).
+- Grammar is **noun-verb** (`nh caddy add`), never verb-noun.
+
+**Bare-noun rule:** `nh <noun>` with no verb runs the obvious dominant verb where
+one exists, and prints help where none does. Today `nh claude` → `continue` and
+`nh projects` → `list`; every other group prints help.
+
+**Decided 2026-08-25, not yet landed:** `nh setup` → `nh rig setup`, alongside
+`rig defaults` and `rig fonts` (named `rig` because it must cover Linux later, and
+`host` collides with Caddy vocabulary). `nh outdated`/`update`/`sync` → `nh deps
+outdated`/`update`/`track` — `track` rather than `sync` because the Brewfile is a
+curated reinstall list, not a mirror; `sync`'s existing `keep|remove|skipped|reset`
+sub-verbs move under it intact. `nh update` and `nh outdated` stay as documented
+top-level aliases (Docker's `docker ps` precedent).
+
 ## Subcommands
 
 ### nh setup
@@ -43,7 +69,9 @@ Opens Claude Code in the current directory with a named Ghostty tab. Auto-routes
 Manages per-project `Caddyfile.local` imports against a master Caddyfile. Subcommands: `add` (links a project's `Caddyfile.local` into the master, generating one from a template if absent; `--force` regenerates), `remove`, `list`, `reload`. **See `references/caddy.md` for detailed usage.**
 
 ### nh projects
-Lists projects under `~/Projects/<org>/<name>`. With no args, prints all projects as `<org>/<name>`. With an org argument, scopes to that org and prints just `<name>`. `--paths` adds the full filesystem path (tab-separated).
+Lists projects under `~/Projects/<org>/<name>` as `<org>/<name>`, **plus** registered projects that live outside that tree (read from `~/.local/state/nh/projects` — e.g. an Obsidian vault under `~/Library`), printed as a bare `<name>`. Bare `nh projects` runs `list`. `-o/--org <org>` scopes to one org and prints just `<name>`; `--no-org` shows only the registered externals; `--paths` adds the full filesystem path (tab-separated). `--org` and `--no-org` are mutually exclusive.
+
+The bare org positional (`nh projects nhessler`) was **retired 2026-08-25** — a positional that silently changed the output shape meant re-reading the help to know which form you were in. It now errors with a pointer to `--org`. Note `nh caddy` completions feed off `nh projects`, so externals became tab-completable there as a side effect.
 
 ### nh secrets
 Manages machine-local fish **environment secrets** (API keys, tokens). Subcommands: `add NAME [VALUE]` (prompts silently if VALUE omitted, so it never hits shell history), `list` (names only — never values), `remove NAME` (alias `rm`), `edit` (opens `$EDITOR`, then re-sources into the current shell), `reload` (re-source the file into the current shell — for values added/changed in another tab), `path`.

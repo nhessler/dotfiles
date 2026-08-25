@@ -11,7 +11,7 @@ complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a sync -d "Reconc
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a add-keys -d "Add SSH keys to agent using keychain"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a claude -d "Open Claude Code in a named tab"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a caddy -d "Manage per-project Caddyfile.local imports"
-complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a projects -d "List projects under ~/Projects/<org>/<name>"
+complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a projects -d "List projects (~/Projects plus registered externals)"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a secrets -d "Manage machine-local fish env secrets"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a wave -d "Wave XLR helpers: leds (set colors), fix (reinstall)"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a help -d "Show help message"
@@ -81,6 +81,10 @@ complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand
 complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from remove rm" -l purge -d "Also delete the Caddyfile.local"
 complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from list ls" -l paths -d "Include the Caddyfile.local path"
 
-# projects org completion
-complete -c nh -n "__fish_seen_subcommand_from projects" -a "(command ls ~/Projects 2>/dev/null)" -d "org"
+# projects sub-subcommands + flags
+set -l projects_subs list ls help
+complete -c nh -n "__fish_seen_subcommand_from projects; and not __fish_seen_subcommand_from $projects_subs" -a list -d "List projects (the default)"
+complete -c nh -n "__fish_seen_subcommand_from projects; and not __fish_seen_subcommand_from $projects_subs" -a help -d "Show projects command help"
+complete -c nh -n "__fish_seen_subcommand_from projects" -s o -l org -x -a "(command ls ~/Projects 2>/dev/null)" -d "Only projects under this org"
+complete -c nh -n "__fish_seen_subcommand_from projects" -l no-org -d "Only registered projects outside ~/Projects"
 complete -c nh -n "__fish_seen_subcommand_from projects" -l paths -d "Include full filesystem paths"
