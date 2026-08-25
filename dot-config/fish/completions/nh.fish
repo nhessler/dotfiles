@@ -1,10 +1,10 @@
 # Completions for nh command
 complete -c nh -f
 
-set -l top_cmds setup outdated update sync add-keys claude caddy projects secrets wave help
+set -l top_cmds rig setup outdated update sync add-keys claude caddy projects secrets wave help
 
 # Top-level subcommands
-complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a setup -d "Run the dotfiles setup script"
+complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a rig -d "Configure this machine: setup, defaults, fonts"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a outdated -d "Check for outdated dependencies"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a update -d "Update brew, App Store, and asdf globals"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a sync -d "Reconcile installed vs tracked packages"
@@ -80,6 +80,14 @@ complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand
 complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from add new" -l force -d "Regenerate Caddyfile.local even if it exists"
 complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from remove rm" -l purge -d "Also delete the Caddyfile.local"
 complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from list ls" -l paths -d "Include the Caddyfile.local path"
+
+# rig sub-subcommands
+set -l rig_subs setup defaults fonts help
+complete -c nh -n "__fish_seen_subcommand_from rig; and not __fish_seen_subcommand_from $rig_subs" -a setup -d "Run the full dotfiles setup script"
+complete -c nh -n "__fish_seen_subcommand_from rig; and not __fish_seen_subcommand_from $rig_subs" -a defaults -d "Apply preferred macOS system settings"
+complete -c nh -n "__fish_seen_subcommand_from rig; and not __fish_seen_subcommand_from $rig_subs" -a fonts -d "Install all Nerd Fonts via Homebrew"
+complete -c nh -n "__fish_seen_subcommand_from rig; and not __fish_seen_subcommand_from $rig_subs" -a help -d "Show rig command help"
+complete -c nh -n "__fish_seen_subcommand_from rig; and __fish_seen_subcommand_from setup" -l skip-mas -d "Skip Mac App Store apps"
 
 # projects sub-subcommands + flags
 set -l projects_subs list ls help
