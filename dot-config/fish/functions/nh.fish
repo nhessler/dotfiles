@@ -14,8 +14,13 @@ function nh -d "Nathan Hessler's personal CLI helper"
     set -l args $argv[2..-1]
 
     switch $cmd
+        case rig
+            _nh_rig $args
         case setup
-            _nh_setup $args
+            # Moved under `nh rig` (2026-08-25). Kept as a pointer so muscle
+            # memory gets a nudge instead of an unknown-command error.
+            echo "nh: 'setup' is now 'nh rig setup'." >&2
+            _nh_rig setup $args
         case outdated
             _nh_outdated $args
         case update
@@ -50,14 +55,14 @@ function _nh_help
     echo "Nathan Hessler's personal CLI helper."
     echo ""
     echo "Commands:"
-    echo "  setup       Run the dotfiles setup script"
+    echo "  rig         Configure this machine: setup, defaults, fonts"
     echo "  outdated    Check for outdated dependencies"
     echo "  update      Update brew, App Store, and asdf globals"
     echo "  sync        Reconcile installed vs tracked packages"
     echo "  add-keys    Add SSH keys to agent using keychain"
     echo "  claude      Open Claude Code in a named tab"
     echo "  caddy       Manage per-project Caddyfile.local imports"
-    echo "  projects    List projects under ~/Projects/<org>/<name>"
+    echo "  projects    List projects (~/Projects plus registered externals)"
     echo "  secrets     Manage machine-local fish env secrets (add/list/remove)"
     echo "  wave        Wave XLR helpers: leds (set colors), fix (reinstall)"
     echo "  help        Show this help message"

@@ -1,6 +1,6 @@
 ---
 name: nh
-description: Nathan's personal CLI helper (nh command) for dotfiles management — subcommands for setup, outdated, update, sync, add-keys, claude, caddy, projects, wave, and secrets.
+description: Nathan's personal CLI helper (nh command) for dotfiles management — subcommands for rig (machine setup/defaults/fonts), outdated, update, sync, add-keys, claude, caddy, projects, wave, and secrets.
 trigger: when the user mentions nh, dotfiles management, SSH key issues, outdated packages, upgrading packages, project listing, or system setup. ALSO when the user asks how to store a secret, credential, API key, token, or environment variable in fish/shell — steer them to `nh secrets` and NEVER recommend `set -U`/`set -Ux` for a secret (fish_variables is tracked in git). For nh claude / multi-account specifics read references/claude.md; for nh caddy specifics read references/caddy.md; for nh sync specifics read references/sync.md.
 ---
 
@@ -26,9 +26,21 @@ What stays consistent is the **chrome** — what gets typed reflexively in every
 one exists, and prints help where none does. Today `nh claude` → `continue` and
 `nh projects` → `list`; every other group prints help.
 
-**Decided 2026-08-25, not yet landed:** `nh setup` → `nh rig setup`, alongside
-`rig defaults` and `rig fonts` (named `rig` because it must cover Linux later, and
-`host` collides with Caddy vocabulary). `nh outdated`/`update`/`sync` → `nh deps
+**Help convention:** bare `help` is a *verb*, so it works only where verbs live —
+at the group level (`nh caddy help`, `nh rig help`). At the action level there are
+no verbs left, only flags, so help is `-h`/`--help` (`nh rig setup --help`).
+`nh rig setup help` is an **error** that points at `--help`, never a help request.
+
+Corollary that bit once: an action must **validate its arguments** rather than
+forwarding them blindly. `bin/setup.sh` ignores unrecognised args, so `nh rig
+setup help` used to provision the entire machine. Actions now reject anything
+they don't explicitly accept.
+
+**Landed 2026-08-25:** `nh setup` → `nh rig setup`, alongside `rig defaults` and
+`rig fonts` (named `rig` because it must cover Linux later, and `host` collides
+with Caddy vocabulary).
+
+**Decided 2026-08-25, not yet landed:** `nh outdated`/`update`/`sync` → `nh deps
 outdated`/`update`/`track` — `track` rather than `sync` because the Brewfile is a
 curated reinstall list, not a mirror; `sync`'s existing `keep|remove|skipped|reset`
 sub-verbs move under it intact. `nh update` and `nh outdated` stay as documented
@@ -36,8 +48,12 @@ top-level aliases (Docker's `docker ps` precedent).
 
 ## Subcommands
 
-### nh setup
-Runs the dotfiles setup script (`bin/setup.sh`). Used for initial machine setup or after major config changes.
+### nh rig
+Configures this machine as a whole. Subcommands: `setup [--skip-mas]` (runs `bin/setup.sh`), `defaults` (runs `bin/macos-defaults.sh`), `fonts` (runs `bin/install-nerd-fonts.sh`). `setup` runs everything — `defaults` and `fonts` are its phases 4 and 5 — so the individual commands exist for re-running just one part.
+
+**`setup.sh` is idempotent** (verified 2026-08-25): `brew bundle upgrade`, asdf plugin/version installs behind existence checks, a `$SHELL` check before `chsh`, and `defaults write` calls. It converges rather than no-ops, so re-running also pulls newer upstream versions — it is *not* a once-per-machine command.
+
+Named `rig` because it has to cover Linux eventually (`mac` too narrow, `sys`/`machine` rejected, `host` collides with Caddy vocabulary). Moved from top-level `nh setup` on 2026-08-25; that form still works but prints a pointer. `nh rig defaults` refuses to run on non-Darwin. Note `bin/setup.sh` itself still hard-aborts on non-Darwin — making it cross-platform is future work.
 
 ### nh outdated
 Checks for outdated dependencies across: Homebrew, ASDF, Mac App Store, macOS, and Emacs packages. Each category shows two timestamps: last checked and last upgraded. Each `_nh_outdated_*` function calls `_nh_set_last_checked` after running. macOS check actually runs `softwareupdate -l` (slow but accurate).
