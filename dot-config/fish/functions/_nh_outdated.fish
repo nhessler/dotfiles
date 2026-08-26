@@ -1,9 +1,9 @@
-# nh outdated subcommand
+# nh deps outdated subcommand ('nh outdated' is a supported top-level alias)
 
 function _nh_outdated
     # Handle help flag
     if contains -- --help $argv; or contains -- -h $argv
-        echo "Usage: nh outdated [mark <category>|mark all]"
+        echo "Usage: nh deps outdated [mark <category>|mark all]"
         echo ""
         echo "Check for outdated dependencies across your system."
         echo ""
@@ -17,6 +17,8 @@ function _nh_outdated
         echo "Timestamps:"
         echo "  ~/.local/state/nh/outdated-checks  (last check)"
         echo "  ~/.local/state/nh/upgrade-runs     (last upgrade)"
+        echo ""
+        echo "Alias: 'nh outdated' works at the top level."
         return 0
     end
 
@@ -45,7 +47,7 @@ end
 
 function _nh_outdated_mark
     if test (count $argv) -eq 0
-        echo "Usage: nh outdated mark <category|all>"
+        echo "Usage: nh deps outdated mark <category|all>"
         echo "Categories: homebrew, asdf, appstore, macos, emacs, all"
         return 1
     end
@@ -241,7 +243,7 @@ function _nh_outdated_emacs
             echo "    $pkg"
         end
         echo ""
-        echo "  Run: nh update"
+        echo "  Run: nh deps update"
     end
 
     _nh_set_last_checked emacs

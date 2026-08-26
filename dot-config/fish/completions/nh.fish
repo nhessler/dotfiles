@@ -1,13 +1,13 @@
 # Completions for nh command
 complete -c nh -f
 
-set -l top_cmds rig setup outdated update sync add-keys claude caddy projects secrets wave help
+set -l top_cmds deps rig setup outdated update sync add-keys claude caddy projects secrets wave help
 
 # Top-level subcommands
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a rig -d "Configure this machine: setup, defaults, fonts"
-complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a outdated -d "Check for outdated dependencies"
-complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a update -d "Update brew, App Store, and asdf globals"
-complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a sync -d "Reconcile installed vs tracked packages"
+complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a deps -d "Dependencies: outdated, update, track"
+complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a outdated -d "(alias) nh deps outdated"
+complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a update -d "(alias) nh deps update"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a add-keys -d "Add SSH keys to agent using keychain"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a claude -d "Open Claude Code in a named tab"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a caddy -d "Manage per-project Caddyfile.local imports"
@@ -33,12 +33,24 @@ complete -c nh -n "__fish_seen_subcommand_from secrets; and not __fish_seen_subc
 # secrets remove — complete NAME from existing secret names
 complete -c nh -n "__fish_seen_subcommand_from secrets; and __fish_seen_subcommand_from remove rm" -a "(nh secrets list 2>/dev/null)" -d "secret"
 
-# sync sub-subcommands
-complete -c nh -n "__fish_seen_subcommand_from sync; and not __fish_seen_subcommand_from keep remove skipped reset" -a keep -d "Find installed-but-not-tracked items (default)"
-complete -c nh -n "__fish_seen_subcommand_from sync; and not __fish_seen_subcommand_from keep remove skipped reset" -a remove -d "Find tracked-but-not-installed items"
-complete -c nh -n "__fish_seen_subcommand_from sync; and not __fish_seen_subcommand_from keep remove skipped reset" -a skipped -d "Show currently skipped items"
-complete -c nh -n "__fish_seen_subcommand_from sync; and not __fish_seen_subcommand_from keep remove skipped reset" -a reset -d "Clear skip list"
-complete -c nh -n "__fish_seen_subcommand_from sync" -s o -l only -xa "brew cask mas asdf emacs" -d "Only run one category"
+# deps sub-subcommands
+set -l deps_subs outdated update track sync help
+complete -c nh -n "__fish_seen_subcommand_from deps; and not __fish_seen_subcommand_from $deps_subs" -a outdated -d "Check for outdated dependencies"
+complete -c nh -n "__fish_seen_subcommand_from deps; and not __fish_seen_subcommand_from $deps_subs" -a update -d "Update brew, App Store, asdf globals, Emacs"
+complete -c nh -n "__fish_seen_subcommand_from deps; and not __fish_seen_subcommand_from $deps_subs" -a track -d "Reconcile installed vs tracked packages"
+complete -c nh -n "__fish_seen_subcommand_from deps; and not __fish_seen_subcommand_from $deps_subs" -a help -d "Show deps command help"
+
+# deps outdated mark
+complete -c nh -n "__fish_seen_subcommand_from deps; and __fish_seen_subcommand_from outdated; and not __fish_seen_subcommand_from mark" -a mark -d "Mark a category as checked"
+complete -c nh -n "__fish_seen_subcommand_from outdated; and __fish_seen_subcommand_from mark" -xa "homebrew asdf appstore macos emacs all" -d "category"
+
+# deps track sub-subcommands (also reached via the retired `nh sync`)
+set -l track_subs keep remove skipped reset
+complete -c nh -n "__fish_seen_subcommand_from track sync; and not __fish_seen_subcommand_from $track_subs" -a keep -d "Find installed-but-not-tracked items (default)"
+complete -c nh -n "__fish_seen_subcommand_from track sync; and not __fish_seen_subcommand_from $track_subs" -a remove -d "Find tracked-but-not-installed items"
+complete -c nh -n "__fish_seen_subcommand_from track sync; and not __fish_seen_subcommand_from $track_subs" -a skipped -d "Show currently skipped items"
+complete -c nh -n "__fish_seen_subcommand_from track sync; and not __fish_seen_subcommand_from $track_subs" -a reset -d "Clear skip list"
+complete -c nh -n "__fish_seen_subcommand_from track sync" -s o -l only -xa "brew cask mas asdf emacs" -d "Only run one category"
 
 # claude sub-subcommands (flat surface)
 set -l claude_subs continue new current register unregister map unmap list ls help

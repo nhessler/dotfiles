@@ -1,20 +1,22 @@
 ---
-name: nh-sync
-description: Detailed guide for nh sync — interactive package reconciliation across Homebrew, casks, MAS, ASDF, and Emacs.
-trigger: when working with nh sync, Brewfile management, package tracking, skip lists, or reconciling installed vs tracked packages
+name: nh-deps-track
+description: Detailed guide for nh deps track — interactive package reconciliation across Homebrew, casks, MAS, ASDF, and Emacs.
+trigger: when working with nh deps track (formerly nh sync), Brewfile management, package tracking, skip lists, or reconciling installed vs tracked packages
 ---
 
-# nh sync — Package Reconciliation
+# nh deps track — Package Reconciliation
 
 Interactive tool that compares what's installed on the machine vs what's tracked in config files.
+
+**Renamed from `nh sync` on 2026-08-25.** The Brewfile is a curated cross-machine reinstall list, not an install mirror, so "sync" implied a bidirectional mirroring it never did. `nh sync` still works and prints a pointer. Note this is also why the group verb couldn't simply be `keep` — that name was already taken one level down.
 
 ## Subcommands
 
 ```
-nh sync [keep]              # Installed but not tracked → keep/skip prompts (default)
-nh sync remove              # Tracked but not installed → remove/keep prompts
-nh sync skipped             # Show currently skipped items
-nh sync reset               # Clear the skip list
+nh deps track [keep]              # Installed but not tracked → keep/skip prompts (default)
+nh deps track remove              # Tracked but not installed → remove/keep prompts
+nh deps track skipped             # Show currently skipped items
+nh deps track reset               # Clear the skip list
 ```
 
 ## Flags
@@ -24,9 +26,9 @@ nh sync reset               # Clear the skip list
 ```
 
 Examples:
-- `nh sync -o brew` — only sync brew formulae
-- `nh sync remove --only cask` — remove mode for casks only
-- `nh sync skipped -o mas` — show only MAS skipped items
+- `nh deps track -o brew` — only sync brew formulae
+- `nh deps track remove --only cask` — remove mode for casks only
+- `nh deps track skipped -o mas` — show only MAS skipped items
 
 ## Categories (run in this order)
 

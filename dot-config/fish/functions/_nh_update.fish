@@ -1,6 +1,6 @@
 function _nh_update -d "Update system packages and set asdf globals to latest installed"
     if contains -- --help $argv; or contains -- -h $argv
-        echo "Usage: nh update"
+        echo "Usage: nh deps update"
         echo ""
         echo "Updates packages across your system:"
         echo "  - Homebrew formulae and casks"
@@ -8,6 +8,8 @@ function _nh_update -d "Update system packages and set asdf globals to latest in
         echo "  - ASDF: sets global versions to latest installed"
         echo "  - Emacs packages (via batch mode)"
         echo "  - macOS: reminder only (manual due to potential restarts)"
+        echo ""
+        echo "Alias: 'nh update' works at the top level."
         return 0
     end
 
@@ -61,7 +63,7 @@ function _nh_update -d "Update system packages and set asdf globals to latest in
     echo "=== macOS ==="
     echo "  Apply manually via System Settings → General → Software Update"
     echo "  (Skipped here because updates may require restarts)"
-    echo "  Mark as upgraded after applying: nh outdated mark macos"
+    echo "  Mark as upgraded after applying: nh deps outdated mark macos"
 
     echo ""
     echo "Done!"
