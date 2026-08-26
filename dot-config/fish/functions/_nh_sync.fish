@@ -1,6 +1,6 @@
 function _nh_sync -d "Interactively reconcile installed vs tracked packages"
     if contains -- --help $argv; or contains -- -h $argv
-        echo "Usage: nh sync [keep|remove|reset|skipped] [-o|--only category]"
+        echo "Usage: nh deps track [keep|remove|reset|skipped] [-o|--only category]"
         echo ""
         echo "Reconcile installed packages vs tracked config files."
         echo ""
@@ -42,7 +42,7 @@ function _nh_sync -d "Interactively reconcile installed vs tracked packages"
                 return 0
             case reset
                 _nh_sync_clear_skips
-                echo "Skip list cleared. Run 'nh sync' to re-evaluate."
+                echo "Skip list cleared. Run 'nh deps track' to re-evaluate."
                 return 0
         end
     end
@@ -230,7 +230,7 @@ function _nh_sync_show_skips
         end
     end
     echo ""
-    echo "  To re-prompt for these, run: nh sync --reset"
+    echo "  To re-prompt for these, run: nh deps track reset"
     echo ""
 end
 

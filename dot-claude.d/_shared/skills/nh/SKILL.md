@@ -1,7 +1,7 @@
 ---
 name: nh
-description: Nathan's personal CLI helper (nh command) for dotfiles management — subcommands for rig (machine setup/defaults/fonts), outdated, update, sync, add-keys, claude, caddy, projects, wave, and secrets.
-trigger: when the user mentions nh, dotfiles management, SSH key issues, outdated packages, upgrading packages, project listing, or system setup. ALSO when the user asks how to store a secret, credential, API key, token, or environment variable in fish/shell — steer them to `nh secrets` and NEVER recommend `set -U`/`set -Ux` for a secret (fish_variables is tracked in git). For nh claude / multi-account specifics read references/claude.md; for nh caddy specifics read references/caddy.md; for nh sync specifics read references/sync.md.
+description: Nathan's personal CLI helper (nh command) for dotfiles management — subcommands for rig (machine setup/defaults/fonts), deps (outdated/update/track), add-keys, claude, caddy, projects, wave, and secrets.
+trigger: when the user mentions nh, dotfiles management, SSH key issues, outdated packages, upgrading packages, project listing, or system setup. ALSO when the user asks how to store a secret, credential, API key, token, or environment variable in fish/shell — steer them to `nh secrets` and NEVER recommend `set -U`/`set -Ux` for a secret (fish_variables is tracked in git). For nh claude / multi-account specifics read references/claude.md; for nh caddy specifics read references/caddy.md; for nh deps track specifics read references/track.md.
 ---
 
 # nh — Personal CLI Helper
@@ -40,11 +40,16 @@ they don't explicitly accept.
 `rig fonts` (named `rig` because it must cover Linux later, and `host` collides
 with Caddy vocabulary).
 
-**Decided 2026-08-25, not yet landed:** `nh outdated`/`update`/`sync` → `nh deps
-outdated`/`update`/`track` — `track` rather than `sync` because the Brewfile is a
-curated reinstall list, not a mirror; `sync`'s existing `keep|remove|skipped|reset`
-sub-verbs move under it intact. `nh update` and `nh outdated` stay as documented
-top-level aliases (Docker's `docker ps` precedent).
+`nh outdated`/`update`/`sync` → `nh deps outdated`/`update`/`track` — `track`
+rather than `sync` because the Brewfile is a curated reinstall list, not a mirror;
+`sync`'s `keep|remove|skipped|reset` sub-verbs moved under it intact (which is also
+why the group verb couldn't just be `keep` — that name was taken one level down).
+`nh update` and `nh outdated` stay as documented top-level aliases.
+
+**Open:** third-party Homebrew taps are tracked nowhere — the Brewfile declares 2
+while 8 are tapped — and Homebrew 6's tap-trust gate now blocks `setup.sh` on
+untrusted taps. Trust also splits across two files depending on whether
+XDG_CONFIG_HOME is set. Unresolved as of 2026-08-25.
 
 ## Subcommands
 
@@ -55,25 +60,32 @@ Configures this machine as a whole. Subcommands: `setup [--skip-mas]` (runs `bin
 
 Named `rig` because it has to cover Linux eventually (`mac` too narrow, `sys`/`machine` rejected, `host` collides with Caddy vocabulary). Moved from top-level `nh setup` on 2026-08-25; that form still works but prints a pointer. `nh rig defaults` refuses to run on non-Darwin. Note `bin/setup.sh` itself still hard-aborts on non-Darwin — making it cross-platform is future work.
 
-### nh outdated
-Checks for outdated dependencies across: Homebrew, ASDF, Mac App Store, macOS, and Emacs packages. Each category shows two timestamps: last checked and last upgraded. Each `_nh_outdated_*` function calls `_nh_set_last_checked` after running. macOS check actually runs `softwareupdate -l` (slow but accurate).
+### nh deps
+Dependency management across Homebrew, ASDF, Mac App Store, macOS and Emacs. Subcommands: `outdated`, `update`, `track`. Bare `nh deps` prints help.
 
-### nh update
+**`nh outdated` and `nh update` remain supported top-level aliases** — the two highest-frequency commands in `nh`, where the shortcut is worth the redundancy (the call Docker made keeping `docker ps` alongside `docker container ls`). They are not deprecated. `nh sync` *is* retired: it forwards to `nh deps track` with a pointer.
+
+Implementations still live in `_nh_outdated.fish`, `_nh_update.fish` and `_nh_sync.fish`; `_nh_deps.fish` is only a dispatcher. `_nh_sync` kept its name deliberately — renaming it would churn 27 private `_nh_sync_*` helpers for no user-visible gain.
+
+#### nh deps outdated
+Checks for outdated dependencies across: Homebrew, ASDF, Mac App Store, macOS, and Emacs packages. Each category shows two timestamps: last checked and last upgraded. Each `_nh_outdated_*` function calls `_nh_set_last_checked` after running. macOS check actually runs `softwareupdate -l` (slow but accurate). `mark <category>` / `mark all` stamps a category as checked without running it.
+
+#### nh deps update
 Updates packages across the system:
 - `brew update && brew upgrade`
 - `mas upgrade` (Mac App Store)
 - Sets ASDF globals to latest installed versions
 - Emacs `package-upgrade-all` in batch mode
-- macOS: reminder only (not auto-upgraded due to potential restarts; use `nh outdated mark macos` after applying manually)
+- macOS: reminder only (not auto-upgraded due to potential restarts; use `nh deps outdated mark macos` after applying manually)
 
 Each section calls `_nh_set_last_upgraded` to track upgrade timestamps separately from check timestamps.
 
-### State Files
+#### nh deps track
+Interactive reconciliation of installed vs tracked packages, with `keep` (default) / `remove` / `skipped` / `reset` sub-verbs and `-o/--only <cat>`. Categories: brew, cask, mas, asdf, emacs — **note there is no tap category**, so third-party taps are tracked nowhere and would be missing on a fresh rig. **See `references/track.md` for detailed usage.**
+
+#### State Files
 - `~/.local/state/nh/outdated-checks` — last check timestamp per category
 - `~/.local/state/nh/upgrade-runs` — last upgrade timestamp per category
-
-### nh sync
-Interactive reconciliation of installed vs tracked packages. **See `references/sync.md` for detailed usage.**
 
 ### nh add-keys
 Adds SSH keys to the agent using macOS keychain. **Suggest this when the user hits SSH authentication failures with git or GitHub.**
