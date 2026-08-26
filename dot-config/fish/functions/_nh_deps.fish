@@ -28,9 +28,12 @@ function _nh_deps_help
     echo "Manage dependencies across Homebrew, ASDF, Mac App Store, macOS and Emacs."
     echo ""
     echo "Commands:"
-    echo "  outdated [mark <cat>]   Check for outdated dependencies"
-    echo "  update                  Update brew, App Store, asdf globals, Emacs"
+    echo "  status [-o cat]         Show timestamps without checking (passive)"
+    echo "  outdated [-o cat]       Check for outdated dependencies"
+    echo "  update [-o cat]         Update brew, App Store, asdf globals, Emacs"
     echo "  track [sub] [-o cat]    Reconcile installed vs tracked packages"
+    echo "  mark --checked|--upgraded <cat>...|--all"
+    echo "                          Stamp timestamps without checking/upgrading"
     echo "  help                    Show this help message"
     echo ""
     echo "Aliases: 'nh outdated' and 'nh update' also work at the top level."
@@ -51,6 +54,10 @@ function _nh_deps
             _nh_update $argv[2..-1]
         case track
             _nh_sync $argv[2..-1]
+        case mark
+            _nh_deps_mark $argv[2..-1]
+        case status
+            _nh_deps_status $argv[2..-1]
         case sync
             # Pointer for muscle memory — see the header for why it was renamed.
             echo "nh deps: 'sync' is now 'nh deps track'." >&2

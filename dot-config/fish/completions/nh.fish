@@ -34,15 +34,23 @@ complete -c nh -n "__fish_seen_subcommand_from secrets; and not __fish_seen_subc
 complete -c nh -n "__fish_seen_subcommand_from secrets; and __fish_seen_subcommand_from remove rm" -a "(nh secrets list 2>/dev/null)" -d "secret"
 
 # deps sub-subcommands
-set -l deps_subs outdated update track sync help
+set -l deps_subs outdated update track sync mark status help
 complete -c nh -n "__fish_seen_subcommand_from deps; and not __fish_seen_subcommand_from $deps_subs" -a outdated -d "Check for outdated dependencies"
 complete -c nh -n "__fish_seen_subcommand_from deps; and not __fish_seen_subcommand_from $deps_subs" -a update -d "Update brew, App Store, asdf globals, Emacs"
 complete -c nh -n "__fish_seen_subcommand_from deps; and not __fish_seen_subcommand_from $deps_subs" -a track -d "Reconcile installed vs tracked packages"
+complete -c nh -n "__fish_seen_subcommand_from deps; and not __fish_seen_subcommand_from $deps_subs" -a status -d "Show timestamps without checking (passive)"
+complete -c nh -n "__fish_seen_subcommand_from deps; and not __fish_seen_subcommand_from $deps_subs" -a mark -d "Stamp timestamps without checking/upgrading"
 complete -c nh -n "__fish_seen_subcommand_from deps; and not __fish_seen_subcommand_from $deps_subs" -a help -d "Show deps command help"
 
-# deps outdated mark
-complete -c nh -n "__fish_seen_subcommand_from deps; and __fish_seen_subcommand_from outdated; and not __fish_seen_subcommand_from mark" -a mark -d "Mark a category as checked"
-complete -c nh -n "__fish_seen_subcommand_from outdated; and __fish_seen_subcommand_from mark" -xa "homebrew asdf appstore macos emacs all" -d "category"
+# --only for status, outdated and update (the latter two also via their aliases). Note: track uses a different, finer-grained
+# category vocabulary (brew, cask, mas, asdf, emacs), so it keeps its own list.
+complete -c nh -n "__fish_seen_subcommand_from status outdated update" -s o -l only -xa "homebrew asdf appstore emacs macos" -d "Single category"
+
+# deps mark (also reached via the retired `nh outdated mark`)
+complete -c nh -n "__fish_seen_subcommand_from mark" -l checked -d "Stamp last-checked"
+complete -c nh -n "__fish_seen_subcommand_from mark" -l upgraded -d "Stamp last-upgraded"
+complete -c nh -n "__fish_seen_subcommand_from mark" -l all -d "Every category"
+complete -c nh -n "__fish_seen_subcommand_from mark" -a "homebrew asdf appstore macos emacs" -d "category"
 
 # deps track sub-subcommands (also reached via the retired `nh sync`)
 set -l track_subs keep remove skipped reset

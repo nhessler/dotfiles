@@ -20,7 +20,16 @@ What stays consistent is the **chrome** — what gets typed reflexively in every
 - `add` means "make this thing exist in the system"; `remove` is its inverse.
   Verb pairs must be symmetric — that's why `add`/`remove` beat `set`/`remove`
   (a `set` would need `unset`, breaking chrome shared with `nh caddy`).
-- Grammar is **noun-verb** (`nh caddy add`), never verb-noun.
+- Grammar is **command + action** (`nh caddy add`), never action + command.
+  An action is either **active** (writes or mutates: `add`, `remove`, `mark`,
+  `update`, `reload`, `setup`) or **passive** (reads or reports: `list`,
+  `status`, `outdated`, `skipped`, `path`, `current`). Prefer verbs, but do
+  not force one — `status` and `outdated` are perfectly good actions.
+  **Active is the default reading**, which is why a passive-sounding word must
+  never perform a write: `nh deps checked <cat>` was rejected in favour of
+  `nh deps mark --checked` precisely because it reads passive while mutating.
+- Prefer pairing an active action with a passive one that can inspect its
+  effect — `mark` writes the timestamps, `status` reads them.
 
 **Bare-noun rule:** `nh <noun>` with no verb runs the obvious dominant verb where
 one exists, and prints help where none does. Today `nh claude` → `continue` and
@@ -61,14 +70,14 @@ Configures this machine as a whole. Subcommands: `setup [--skip-mas]` (runs `bin
 Named `rig` because it has to cover Linux eventually (`mac` too narrow, `sys`/`machine` rejected, `host` collides with Caddy vocabulary). Moved from top-level `nh setup` on 2026-08-25; that form still works but prints a pointer. `nh rig defaults` refuses to run on non-Darwin. Note `bin/setup.sh` itself still hard-aborts on non-Darwin — making it cross-platform is future work.
 
 ### nh deps
-Dependency management across Homebrew, ASDF, Mac App Store, macOS and Emacs. Subcommands: `outdated`, `update`, `track`. Bare `nh deps` prints help.
+Dependency management across Homebrew, ASDF, Mac App Store, macOS and Emacs. Subcommands: `status`, `outdated`, `update`, `track`, `mark`. Bare `nh deps` prints help.
 
 **`nh outdated` and `nh update` remain supported top-level aliases** — the two highest-frequency commands in `nh`, where the shortcut is worth the redundancy (the call Docker made keeping `docker ps` alongside `docker container ls`). They are not deprecated. `nh sync` *is* retired: it forwards to `nh deps track` with a pointer.
 
 Implementations still live in `_nh_outdated.fish`, `_nh_update.fish` and `_nh_sync.fish`; `_nh_deps.fish` is only a dispatcher. `_nh_sync` kept its name deliberately — renaming it would churn 27 private `_nh_sync_*` helpers for no user-visible gain.
 
 #### nh deps outdated
-Checks for outdated dependencies across: Homebrew, ASDF, Mac App Store, macOS, and Emacs packages. Each category shows two timestamps: last checked and last upgraded. Each `_nh_outdated_*` function calls `_nh_set_last_checked` after running. macOS check actually runs `softwareupdate -l` (slow but accurate). `mark <category>` / `mark all` stamps a category as checked without running it.
+Checks for outdated dependencies across: Homebrew, ASDF, Mac App Store, macOS, and Emacs packages. Each category shows two timestamps: last checked and last upgraded. Each `_nh_outdated_*` function calls `_nh_set_last_checked` after running. macOS check actually runs `softwareupdate -l` (slow but accurate) — `-o/--only <cat>` runs a single category and is the way to skip it. Note `track` uses a different, finer-grained vocabulary for its own `--only` (brew and cask are separate there), so the two flags do not share a category list.
 
 #### nh deps update
 Updates packages across the system:
@@ -76,12 +85,40 @@ Updates packages across the system:
 - `mas upgrade` (Mac App Store)
 - Sets ASDF globals to latest installed versions
 - Emacs `package-upgrade-all` in batch mode
-- macOS: reminder only (not auto-upgraded due to potential restarts; use `nh deps outdated mark macos` after applying manually)
+- macOS: reminder only (not auto-upgraded due to potential restarts; use `nh deps mark --upgraded macos` after applying manually)
 
 Each section calls `_nh_set_last_upgraded` to track upgrade timestamps separately from check timestamps.
 
+`-o/--only <cat>` runs a single category. Supporting that meant splitting the body into per-category `_nh_update_*` functions; the main loop then iterates `_nh_deps_categories` like `status` and `outdated` do.
+
 #### nh deps track
 Interactive reconciliation of installed vs tracked packages, with `keep` (default) / `remove` / `skipped` / `reset` sub-verbs and `-o/--only <cat>`. Categories: brew, cask, mas, asdf, emacs — **note there is no tap category**, so third-party taps are tracked nowhere and would be missing on a fresh rig. **See `references/track.md` for detailed usage.**
+
+#### nh deps status
+Passive counterpart to `mark`: prints when each category was last checked and last upgraded, running nothing.
+
+```
+nh deps status [-o|--only <category>]
+```
+
+The same information appears in `nh deps outdated` headers, but only as a side effect of running all five checks including the slow `softwareupdate -l`. `status` makes "when did I last look at this?" answerable instantly. Reads `~/.local/state/nh/outdated-checks` and `upgrade-runs`; writes nothing.
+
+Category names, labels **and order** come from `_nh_deps_categories.fish`, the single source of truth: `mark` validates against it, and `status`, `outdated` and `update` all iterate it, so the three present categories identically. **macOS is deliberately last** — it is the slowest check in `outdated` (`softwareupdate -l`) and a manual-action reminder in `update`, so it belongs at the end of both. `-o/--only` is available on all three; `track` is the odd one out, with its own finer-grained vocabulary. It emits `key<TAB>Label` pairs from one function deliberately — splitting the label lookup into a sibling helper would be an autoload hazard, since fish resolves functions by filename.
+
+#### nh deps mark
+Stamps the timestamps `outdated` displays, without running a check or an upgrade.
+
+```
+nh deps mark (--checked | --upgraded) [--all | <category>...]
+```
+
+At least one of `--checked`/`--upgraded` is **required** and both may be combined; either `--all` or one-or-more categories is required. Bare `nh deps mark` prints usage and exits **1** (invalid invocation); `--help` prints the same usage and exits **0**.
+
+Two design points worth keeping:
+- It sits at the `deps` level, not under `outdated`, because `outdated` *displays* these timestamps while `mark` *writes* them — nesting the writer under the reader was the original mistake.
+- **No silent default.** The old `nh outdated mark <cat>` quietly meant "checked", which is precisely how `_nh_update` came to advertise `Mark as upgraded after applying: nh outdated mark macos` — an instruction that never stamped `upgraded` at all. Requiring an explicit flag makes that class of bug unwritable.
+
+`nh outdated mark <cat>` and `mark all` still work: they print a pointer and translate to `--checked` (their historical meaning). Lives in its own `_nh_deps_mark.fish` because `_nh_outdated` calls it and fish autoloads by filename — bundling it in `_nh_deps.fish` would leave it undefined when reached via the top-level `nh outdated` alias.
 
 #### State Files
 - `~/.local/state/nh/outdated-checks` — last check timestamp per category
