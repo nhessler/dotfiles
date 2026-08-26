@@ -3,16 +3,21 @@
 function _nh_outdated
     # Handle help flag
     if contains -- --help $argv; or contains -- -h $argv
-        echo "Usage: nh deps outdated [mark <category>|mark all]"
+        echo "Usage: nh deps outdated [-o|--only <category>]"
         echo ""
         echo "Check for outdated dependencies across your system."
         echo ""
-        echo "Subcommands:"
-        echo "  (none)        Show outdated status for all categories"
-        echo "  mark <cat>    Mark a category as checked (updates timestamp)"
-        echo "  mark all      Mark all categories as checked"
+        echo "Shows every category with two timestamps: last checked and"
+        echo "last upgraded. To stamp those by hand without running a check"
+        echo "or an upgrade, see: nh deps mark --help"
         echo ""
-        echo "Categories: homebrew, asdf, appstore, macos, emacs"
+        echo "Options:"
+        echo "  -o, --only <cat>   Check a single category (skips the slow"
+        echo "                     macOS softwareupdate lookup)"
+        echo ""
+        echo "Categories: "(_nh_deps_categories | cut -f1 | string join ', ')
+        echo ""
+        echo "To see the timestamps without running any checks: nh deps status"
         echo ""
         echo "Timestamps:"
         echo "  ~/.local/state/nh/outdated-checks  (last check)"
@@ -22,55 +27,68 @@ function _nh_outdated
         return 0
     end
 
-    # Handle mark subcommand
+    # `mark` moved up to `nh deps mark` (2026-08-26): outdated *displays* these
+    # timestamps and mark *writes* them, so the writer no longer nests under the
+    # reader. The old form always meant "checked", so translate it and point at
+    # the new spelling rather than breaking muscle memory.
     if test (count $argv) -ge 1; and test "$argv[1]" = "mark"
-        _nh_outdated_mark $argv[2..-1]
+        echo "nh: 'outdated mark' is now 'nh deps mark --checked'." >&2
+        set -l rest $argv[2..-1]
+        if test (count $rest) -eq 1; and test "$rest[1]" = "all"
+            _nh_deps_mark --checked --all
+        else
+            _nh_deps_mark --checked $rest
+        end
         return $status
     end
 
-    # Ensure state directory exists
+    # -o/--only lets you skip the slow macOS softwareupdate lookup.
+    set -l only ""
+    set -l i 1
+    while test $i -le (count $argv)
+        switch $argv[$i]
+            case -o --only
+                set i (math $i + 1)
+                if test $i -gt (count $argv)
+                    echo "nh deps outdated: --only requires a category" >&2
+                    return 1
+                end
+                set only $argv[$i]
+            case '*'
+                echo "nh deps outdated: unexpected argument '$argv[$i]'" >&2
+                echo "Run 'nh deps outdated --help' for usage." >&2
+                return 1
+        end
+        set i (math $i + 1)
+    end
+
+    if test -n "$only"; and not contains -- $only (_nh_deps_categories | cut -f1)
+        echo "nh deps outdated: unknown category '$only'" >&2
+        echo "Valid categories: "(_nh_deps_categories | cut -f1 | string join ', ') >&2
+        return 1
+    end
+
     _nh_ensure_state_dir
 
-    # Run all checks
     echo ""
-    _nh_outdated_homebrew
-    echo ""
-    _nh_outdated_asdf
-    echo ""
-    _nh_outdated_macos
-    echo ""
-    _nh_outdated_appstore
-    echo ""
-    _nh_outdated_emacs
-    echo ""
-end
-
-function _nh_outdated_mark
-    if test (count $argv) -eq 0
-        echo "Usage: nh deps outdated mark <category|all>"
-        echo "Categories: homebrew, asdf, appstore, macos, emacs, all"
-        return 1
-    end
-
-    set -l category $argv[1]
-    set -l valid_categories homebrew asdf appstore macos emacs
-
-    if test "$category" = "all"
-        for cat in $valid_categories
-            _nh_set_last_checked $cat
-            echo "Marked $cat as checked."
+    for cat in (_nh_deps_categories | cut -f1)
+        if test -n "$only"; and test "$cat" != "$only"
+            continue
         end
-        return 0
+        switch $cat
+            case homebrew
+                _nh_outdated_homebrew
+            case asdf
+                _nh_outdated_asdf
+            case macos
+                _nh_outdated_macos
+            case appstore
+                _nh_outdated_appstore
+            case emacs
+                _nh_outdated_emacs
+        end
+        echo ""
     end
-
-    if not contains $category $valid_categories
-        echo "Unknown category: $category"
-        echo "Valid categories: $valid_categories all"
-        return 1
-    end
-
-    _nh_set_last_checked $category
-    echo "Marked $category as checked."
 end
 
 # Format the section header with both check and upgrade timestamps
