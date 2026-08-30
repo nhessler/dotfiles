@@ -127,6 +127,46 @@
   ;;   counsel-projectile-rg           (C-c p s r) - ripgrep search
   )
 
+;;;; Resetting the Known Projects List
+;;
+;; `projectile-discover-projects-in-search-path' (which we run at startup
+;; above) only ever ADDS. Projects that were deleted or moved stay in the
+;; list forever, so switching projects keeps offering dead paths.
+;;
+;; `projectile-cleanup-known-projects' prunes those, but a full rebuild is
+;; simpler to reason about and also picks up anything new in one pass.
+
+(defun nh/projectile-reset-known-projects ()
+  "Rebuild `projectile-known-projects' from `projectile-project-search-path'.
+
+Clears the list and rediscovers it. This is the only way to drop entries
+for projects that have been deleted or moved, since discovery alone never
+removes anything.
+
+Prompts first if any known project lives outside the search path —
+rediscovery cannot bring those back."
+  (interactive)
+  (let* ((before (length projectile-known-projects))
+         (roots (mapcar (lambda (entry)
+                          (file-name-as-directory
+                           (expand-file-name (if (consp entry) (car entry) entry))))
+                        projectile-project-search-path))
+         (orphans (seq-remove
+                   (lambda (proj)
+                     (seq-some (lambda (root)
+                                 (string-prefix-p root (expand-file-name proj)))
+                               roots))
+                   projectile-known-projects)))
+    (when (or (null orphans)
+              (yes-or-no-p
+               (format "%d project(s) outside the search path will be lost (%s).  Continue? "
+                       (length orphans)
+                       (string-join orphans ", "))))
+      (projectile-clear-known-projects)
+      (projectile-discover-projects-in-search-path)
+      (message "Projectile: rebuilt known projects, %d -> %d"
+               before (length projectile-known-projects)))))
+
 ;;;; Common Projectile Keybindings Reference
 ;;
 ;; These are the default bindings under C-c p (projectile-command-map):
@@ -156,6 +196,14 @@
 ;;   C-c p k   Kill all project buffers
 ;;   C-c p D   Open project root in dired
 ;;   C-c p v   Open project root in vc (magit-status)
+;;
+;; Known-projects list (no default bindings — via M-x):
+;;   projectile-cleanup-known-projects     Prune entries whose dirs are gone
+;;   projectile-remove-known-project       Remove one, interactively
+;;   projectile-clear-known-projects       Nuke the whole list
+;;
+;; Ours:
+;;   C-c n p   nh/projectile-reset-known-projects  (clear + rediscover)
 
 (provide 'nh-projects)
 ;;; nh-projects.el ends here
