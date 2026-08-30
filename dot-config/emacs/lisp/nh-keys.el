@@ -76,7 +76,8 @@
   (nh/leader-keys
     "r" '(nh/reload-config :which-key "reload config")
     "e" '((lambda () (interactive) (find-file user-init-file)) :which-key "edit init.el")
-    "f" '(nh/find-config-file :which-key "find config file")))
+    "f" '(nh/find-config-file :which-key "find config file")
+    "p" '(nh/projectile-reset-known-projects :which-key "reset known projects")))
 
 ;;;; Personal Commands (C-c n prefix)
 ;;
