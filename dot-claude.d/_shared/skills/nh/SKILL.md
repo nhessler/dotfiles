@@ -1,6 +1,6 @@
 ---
 name: nh
-description: Nathan's personal CLI helper (nh command) for dotfiles management — subcommands for rig (machine setup/defaults/fonts), deps (outdated/update/track), add-keys, claude, caddy, projects, wave, and secrets.
+description: Nathan's personal CLI helper (nh command) for dotfiles management — subcommands for rig (machine setup/defaults/fonts), deps (status/outdated/update/track/mark), add-keys, claude, caddy, projects, wave, and secrets.
 trigger: when the user mentions nh, dotfiles management, SSH key issues, outdated packages, upgrading packages, project listing, or system setup. ALSO when the user asks how to store a secret, credential, API key, token, or environment variable in fish/shell — steer them to `nh secrets` and NEVER recommend `set -U`/`set -Ux` for a secret (fish_variables is tracked in git). For nh claude / multi-account specifics read references/claude.md; for nh caddy specifics read references/caddy.md; for nh deps track specifics read references/track.md.
 ---
 
@@ -55,10 +55,25 @@ rather than `sync` because the Brewfile is a curated reinstall list, not a mirro
 why the group verb couldn't just be `keep` — that name was taken one level down).
 `nh update` and `nh outdated` stay as documented top-level aliases.
 
-**Open:** third-party Homebrew taps are tracked nowhere — the Brewfile declares 2
-while 8 are tapped — and Homebrew 6's tap-trust gate now blocks `setup.sh` on
-untrusted taps. Trust also splits across two files depending on whether
-XDG_CONFIG_HOME is set. Unresolved as of 2026-08-25.
+**Open (taps and trust).** `track` has no tap category, so taps get no curation
+loop. But note the Brewfile is *correct* today — verified 2026-09-02: six
+third-party taps exist locally, and only the two the Brewfile declares
+(`d12frosted/emacs-plus`, `gigalixir/brew`) have any installed formula. The other
+four are orphans from abandoned experiments. An earlier note here claimed four
+taps would be "lost" on a fresh rig; that was wrong.
+
+The live breakage is Homebrew 6's tap-trust gate, which stops `setup.sh` with
+`Refusing to load formula ... from untrusted tap gigalixir/brew`. Trust lives at
+`$XDG_CONFIG_HOME/homebrew/trust.json`, else `~/.homebrew/trust.json` — and
+because `setup.sh:123` exports XDG_CONFIG_HOME while the interactive shell does
+not, **the two read different files**. Verified 2026-09-02: interactive brew
+reports `taps: ["d12frosted/emacs-plus"]`, the same command with XDG_CONFIG_HOME
+set reports `taps: []`. So trusting a tap by hand does not fix `nh rig setup`.
+
+Decided but NOT landed: set `XDG_CONFIG_HOME` in `config.fish` (a no-op for tools
+already defaulting to ~/.config, and it puts trust.json inside this repo since
+~/.config symlinks here); commit `trust.json`; gitignore `trust.json.lock`;
+untrack the stale 2023 `Brewfile.lock.json`, which Homebrew never installs from.
 
 ## Subcommands
 
