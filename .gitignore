@@ -1,6 +1,10 @@
 dot-config/exercism
 dot-config/fish/completions/asdf.fish
 dot-config/git/allowed_signers
+# hunk install state (version + lastSeenCliVersion). Ignoring the FILE, not the
+# directory, so any settings or extension records hunk adds later show up as
+# untracked and get a deliberate decision instead of being swallowed.
+dot-config/hunk/state.json
 
 dot-config/emacs/auto-save-list/
 dot-config/emacs/custom.el
