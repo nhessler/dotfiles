@@ -1,3 +1,12 @@
+# The following lines were added by Docker Desktop to add commands to your PATH.
+# Commented out and replaced below: `export` works in fish (it ships a
+# compatibility function) but it is not idiomatic, and the path is hardcoded.
+# Left in place so Docker Desktop sees its own section and hopefully stops
+# re-adding it after updates.
+# export PATH="$PATH:/Users/nathan/.docker/bin"
+set --global --append fish_user_paths $HOME/.docker/bin
+# End of Docker Desktop section.
+
 # homebrew setup
 set --global --prepend fish_user_paths $HOME/.local/bin
 set --global --prepend fish_user_paths /opt/homebrew/sbin
