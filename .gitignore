@@ -53,6 +53,8 @@ dot-claude/file-history/
 dot-claude.d/*/file-history/
 dot-claude/history.jsonl
 dot-claude.d/*/history.jsonl
+dot-claude/image-cache/
+dot-claude.d/*/image-cache/
 dot-claude/jobs/
 dot-claude.d/*/jobs/
 dot-claude/mcp-needs-auth-cache.json
