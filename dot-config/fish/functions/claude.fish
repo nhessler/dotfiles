@@ -9,6 +9,10 @@
 #   - `nh claude` is unaffected (it calls the binary via `env`, bypassing this)
 #
 # Falls back to the `nh` account when cwd doesn't map to anything.
+#
+# Inside tuios, the window is named "<folder> - CC [<account>]" while claude
+# runs, so the session rail shows the project instead of "claude". The name is
+# cleared on exit so the leftover shell doesn't keep an agent's label.
 
 function claude --description "claude with cwd-based account routing (sets CLAUDE_CONFIG_DIR)"
     if set -q CLAUDE_CONFIG_DIR
@@ -20,5 +24,9 @@ function claude --description "claude with cwd-based account routing (sets CLAUD
     test -z "$account"; and set account nh
 
     set -lx CLAUDE_CONFIG_DIR (_nh_account_config_dir $account)
+    _nh_tuios_name_window (_nh_claude_window_name $account)
     command claude $argv
+    set -l code $status
+    _nh_tuios_name_window ""
+    return $code
 end

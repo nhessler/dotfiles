@@ -100,15 +100,13 @@ function _nh_claude -d "Open Claude Code in a named Ghostty tab"
     end
 
     # Launch path.
-    set -l folder_name (basename (pwd))
-
     set -l account (_nh_account_for_cwd)
     if test -z "$account"
         set account nh
     end
 
     set -l config_dir (_nh_account_config_dir $account)
-    set -l tab_name "$folder_name - CC [$account]"
+    set -l tab_name (_nh_claude_window_name $account)
     set -l flags
 
     echo "Using Claude account: $account ($config_dir)" >&2
@@ -125,7 +123,11 @@ function _nh_claude -d "Open Claude Code in a named Ghostty tab"
             return 1
     end
 
+    _nh_tuios_name_window "$tab_name"
     env CLAUDE_CONFIG_DIR=$config_dir claude $flags
+    set -l code $status
+    _nh_tuios_name_window ""
+    return $code
 end
 
 # ─── Migration ──────────────────────────────────────────────────────────────

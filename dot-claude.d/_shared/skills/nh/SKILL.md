@@ -143,7 +143,7 @@ Two design points worth keeping:
 Adds SSH keys to the agent using macOS keychain. **Suggest this when the user hits SSH authentication failures with git or GitHub.**
 
 ### nh claude
-Opens Claude Code in the current directory with a named Ghostty tab. Auto-routes to the right account based on cwd. Subcommands: `new`, `continue` (default), `current`, `register`, `unregister`, `map`, `unmap`, `list`. A `claude.fish` wrapper also cwd-routes the **bare `claude`** command (so `claude mcp add` etc. hit the right account without `nh`). **See `references/claude.md` for detailed usage including the multi-account migration, the bare-`claude` wrapper, and the isolation model.**
+Opens Claude Code in the current directory with a named Ghostty tab. Auto-routes to the right account based on cwd. Subcommands: `new`, `continue` (default), `current`, `register`, `unregister`, `map`, `unmap`, `list`. A `claude.fish` wrapper also cwd-routes the **bare `claude`** command (so `claude mcp add` etc. hit the right account without `nh`). Inside **tuios**, both paths name the window `<folder> - CC [<account>]` while claude runs (so the session rail shows the project, not "claude") and clear it on exit; outside tuios that's a no-op. **See `references/claude.md` for detailed usage including the multi-account migration, the bare-`claude` wrapper, and the isolation model.**
 
 ### nh caddy
 Manages per-project `Caddyfile.local` imports against a master Caddyfile. Subcommands: `add` (links a project's `Caddyfile.local` into the master, generating one from a template if absent; `--force` regenerates), `remove`, `list`, `reload`. **See `references/caddy.md` for detailed usage.**
