@@ -52,9 +52,13 @@ end
 
 # Do not use fish_add_path (added in Fish 3.2) because it
 # potentially changes the order of items in PATH
-if not contains $_asdf_shims $PATH
-    set -gx --prepend PATH $_asdf_shims
-end
+#
+# Always move the shims to the front, even when PATH already contains them.
+# Nested shells (tmux and tuios panes, `fish -c`) inherit a PATH that has the
+# shims, and fish_user_paths above then lands in front of them. A
+# `contains` guard here skipped the prepend in that case, so Homebrew's
+# elixir (pulled in by elixir-ls) shadowed asdf's in every multiplexer pane.
+set -gx PATH $_asdf_shims (string match --invert -- $_asdf_shims $PATH)
 set --erase _asdf_shims
 
 # Don't forget to manually link asdf completions
