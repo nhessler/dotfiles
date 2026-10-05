@@ -86,6 +86,13 @@ fzf --fish | source
 set -gx EDITOR "emacsclient -t"
 set -gx VISUAL "emacsclient -c"
 
+# psql pager. With nothing set, psql falls back to `more`, which on macOS is
+# less in a compatibility mode that exits silently at the end of the output.
+# In a multi-statement run that drops you straight into the next query with
+# no sign the pager closed. Real less stays open at (END) until q, and -S
+# chops long lines (EXPLAIN plans) instead of wrapping them.
+set -gx PSQL_PAGER "less -S"
+
 # set gpg to look at terminal for passphrase
 set -x GPG_TTY $(tty)
 
