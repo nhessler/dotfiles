@@ -36,6 +36,5 @@
     "type": "command",
     "command": "$CLAUDE_CONFIG_DIR/scripts/statusline.sh"
   },
-  "theme": "auto",
-  "model": "claude-fable-5[1m]"
+  "theme": "auto"
 }
