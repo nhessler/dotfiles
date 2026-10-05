@@ -9,6 +9,9 @@ dot-config/git/allowed_signers
 # as untracked and gets a deliberate decision instead of being swallowed.
 dot-config/hunk/state.json
 dot-config/hunk/config.toml
+# brew trust's lock file, created next to trust.json on every write. trust.json
+# itself is tracked: it's the curated list of taps a new machine should trust.
+dot-config/homebrew/trust.json.lock
 
 dot-config/emacs/auto-save-list/
 dot-config/emacs/custom.el

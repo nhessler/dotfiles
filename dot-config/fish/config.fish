@@ -7,6 +7,17 @@
 set --global --append fish_user_paths $HOME/.docker/bin
 # End of Docker Desktop section.
 
+# XDG base directories, set explicitly to the spec defaults. On macOS many tools
+# (Homebrew, tuios, lazygit, anything on Go's adrg/xdg) fall back to
+# ~/Library/Application Support or ~/.homebrew when these are unset, which
+# scatters config outside this repo. All four are set so config lands in
+# dot-config/ while state, data and caches stay out of the repo in ~/.local.
+# -gx, not -Ux: universal variables would be written into fish_variables.
+set -gx XDG_CONFIG_HOME $HOME/.config
+set -gx XDG_DATA_HOME $HOME/.local/share
+set -gx XDG_STATE_HOME $HOME/.local/state
+set -gx XDG_CACHE_HOME $HOME/.cache
+
 # homebrew setup
 set --global --prepend fish_user_paths $HOME/.local/bin
 set --global --prepend fish_user_paths /opt/homebrew/sbin
