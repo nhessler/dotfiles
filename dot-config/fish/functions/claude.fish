@@ -13,8 +13,13 @@
 # Inside tuios, the window is named "<folder> - CC [<account>]" while claude
 # runs, so the session rail shows the project instead of "claude". The name is
 # cleared on exit so the leftover shell doesn't keep an agent's label.
+#
+# Also refreshes the generated GitButler skill if `but` has updated since (see
+# _nh_gitbutler_skill_refresh); a single stat when it hasn't.
 
 function claude --description "claude with cwd-based account routing (sets CLAUDE_CONFIG_DIR)"
+    _nh_gitbutler_skill_refresh
+
     if set -q CLAUDE_CONFIG_DIR
         command claude $argv
         return $status

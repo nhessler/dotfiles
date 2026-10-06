@@ -123,6 +123,7 @@ function _nh_claude -d "Open Claude Code in a named Ghostty tab"
             return 1
     end
 
+    _nh_gitbutler_skill_refresh
     _nh_tuios_name_window "$tab_name"
     env CLAUDE_CONFIG_DIR=$config_dir claude $flags
     set -l code $status
