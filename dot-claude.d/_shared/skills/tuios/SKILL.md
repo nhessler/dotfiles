@@ -24,9 +24,17 @@ You are inside tuios when `TUIOS_ENV=1`. `TUIOS_PANE_ID` is your own window, and
 ## Nathan's setup
 
 - **One session per repo**, named `org::repo` (e.g. `nhessler::dotfiles`,
-  `lolollc::lolo_gifts`). He doesn't use workspaces.
-- **One main window per session** (usually the agent). Other windows — server,
-  tests — stay **minimized**: running, out of the way, restored on demand.
+  `lolollc::lolo_gifts`), with **one workspace per session**. All of a
+  project's windows — agent, server, tests — are tiled together in that one
+  workspace. Don't create or move things to other workspaces.
+- He *can* minimize windows to get them out of the way, but that's his call,
+  not the default.
+- Layout: sessions tile with **BSP** by default. He is weighing
+  **master-stack with the master centered** (`startup.layout = 'master-stack'`,
+  `master_position = 'center'`) but hasn't adopted it — check his config, don't
+  assume. In master-stack, `leader L enter` swaps the focused window into the
+  master slot and `leader L o` cycles its position. UNVERIFIED: whether a
+  window opened with `--no-focus` lands in the stack or takes the master.
 - Keys, so you can tell him what to press: leader is `Ctrl+\`; window mode is
   `opt+\` (or `opt+esc`). In window mode `m` minimizes and `shift+1`…`9`
   restores minimized window N; `leader m N` does the same from the terminal.
@@ -36,37 +44,85 @@ You are inside tuios when `TUIOS_ENV=1`. `TUIOS_PANE_ID` is your own window, and
 
 ## Long-running processes go where he can see them
 
-He does not want work hidden behind the prompt. For a server, watcher or test
-runner:
+He does not want work hidden behind the prompt. Servers, watchers and test
+runners get their own **named** window in the current session, **tiled and
+visible** by default. Minimize only when he asks.
 
-Verified end to end on 2026-10-06 (note which verbs need `local:`; see
-Gotchas):
+Everything below was verified end to end on tuios 0.8.5 (2026-10-07). Note
+which verbs need `local:` (see Gotchas).
+
+### The trap: `wait-for window-output` searches scrollback
+
+By default it matches against **recent output including scrollback**, so a
+pattern that's *already* in the pane from an earlier run matches **instantly**
+— a false "done". The verb's `source=visible` option would avoid that, but the
+**CLI has no `--source` flag**. Never wait for a pattern that may already be
+in the pane. Also: when testing a wait, don't put the pattern in the command
+you type — the typed command line itself will match. (`printf "RE%s" ADY`
+prints `READY` without the command containing it.)
+
+### Common setup
 
 ```sh
 S="$TUIOS_SESSION"   # e.g. nhessler::dotfiles
 
-# 1. Named window, no focus steal
-tuios new-window -s "$S" server --cwd "$PWD" --no-focus
+# Named window, no focus steal. Address it by name from here on.
+tuios new-window -s "$S" tests --cwd "$PWD" --no-focus
 
-# 2. TYPE the command into its shell (not as the pane's process), so the shell
-#    survives the server stopping and he can restart it. send-text interprets
-#    nothing: it needs a REAL trailing newline, so use $'...\n' (bash/zsh).
-#    A literal '...\n' types a backslash and never presses Enter.
-tuios send-text -s "local:$S" -w server $'mix phx.server\n'
-
-# 3. Wait for readiness — never sleep-and-capture in a loop. --timeout is ms.
-tuios wait-for window-output -s "local:$S" -w server --pattern 'Running' --timeout 120000
-
-# 4. Minimize it into his numbered pool
-tuios set-window -s "$S" -w server --minimize
-
-# Read output any time
-tuios capture-pane -s "local:$S" -w server --lines 40
+# The pane's finished-command count. Read it BEFORE sending a command.
+cmdseq() { tuios list-windows -s "local:$S" --json \
+  | jq -r --arg w "$1" '.windows[] | select(.display_name==$w) | .command_seq'; }
 ```
 
-Then tell him the window's name and how to bring it back (`shift+N` in window
-mode, or `leader m N`). `wait-for window-output` only matches output printed
-*after* it starts, so start it before (or race with) the thing you wait on.
+`send-text` interprets nothing: end with a **real** newline via `$'...\n'`
+(bash/zsh). A literal `'...\n'` types a backslash and never presses Enter.
+Always TYPE into the shell rather than making the command the pane's process,
+so the shell survives and he can rerun or restart it.
+
+### Commands that finish (tests, builds)
+
+```sh
+n=$(cmdseq tests)
+tuios send-text -s "local:$S" -w tests $'mix test\n'
+tuios wait-for command-finished -s "local:$S" -w tests --command-seq "$n" --timeout 600000
+tuios capture-pane -s "local:$S" -w tests --last-command    # only that run's output
+```
+
+`--command-seq` is race-free: it matches once the pane has finished more than
+`$n` commands, even if the command finished before the wait started. The
+result line reports the **exit code**. Relies on the shell marking commands
+(fish does; `list-windows` shows `marks_commands: true`). `--timeout` is ms.
+
+### Long-running processes (servers never finish)
+
+Clear the window first — in tuios `clear` also empties the scrollback, so old
+readiness text can't match — and wait for the clear itself to finish, so the
+readiness wait can't race it:
+
+```sh
+n=$(cmdseq server)
+tuios send-text -s "local:$S" -w server $'clear\n'
+tuios wait-for command-finished -s "local:$S" -w server --command-seq "$n" --timeout 10000
+tuios send-text -s "local:$S" -w server $'mix phx.server\n'
+tuios wait-for window-output -s "local:$S" -w server --pattern 'Running' --timeout 120000
+```
+
+`clear` erases that window's history; fine for a window you're (re)starting a
+server in, but ask before clearing a window he's been using.
+
+### Reading output
+
+```sh
+tuios capture-pane -s "local:$S" -w server --scrollback --lines 40   # the tail
+```
+
+Without `--scrollback`, `--lines` only trims the **visible screen**, not the
+history.
+
+### Hiding and closing
+
+If he wants a window out of the way: `tuios set-window -s "$S" -w server --minimize`,
+and tell him how to bring it back (`shift+N` in window mode, or `leader m N`).
 
 Don't close windows he may still want — ask first. To close one you opened:
 `tuios run-command -s "$S" CloseWindow <window-id>`.
