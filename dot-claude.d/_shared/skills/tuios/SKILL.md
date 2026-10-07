@@ -145,6 +145,25 @@ Don't close windows he may still want — ask first. To close one you opened:
   built-in defaults. Don't use it to check a config edit.
 - **tuios writes UI toggles back into `config.toml`** (e.g. sidebar `enabled`).
   The file mixes settings with last-clicked state; expect it to change under you.
+- **A pane can get stuck inside a bracketed paste** (reported by another
+  agent on tuios 0.8.5, 2026-10-07, after `send-text` ran `mix precommit` in
+  a fish pane). The tell: his typing shows as literal escape text — terminal
+  replies like `^[]11;rgb:…^G` or `^[[29;1R`, and kitty key codes like
+  `^[[13u` for Enter — and a `send-text` of `$'\x03'` appears as a literal
+  `^C` instead of interrupting. fish is treating everything as pasted text.
+  Fix — end the paste, then clear the line:
+
+  ```sh
+  tuios send-text -s "local:$S" -w <window> $'\e[201~'
+  tuios send-text -s "local:$S" -w <window> $'\x15'
+  tuios capture-pane -s "local:$S" -w <window> --lines 3   # expect a clean prompt
+  ```
+
+  Popping the kitty keyboard mode (`printf '\e[<99u'`) does NOT fix it, and
+  fish then runs the garbage line. The fix is harmless on a healthy shell
+  (verified), so apply it freely. Cause unknown: plain `send-text` doesn't
+  open a paste, and injecting `$'\e[200~'` did not reproduce it. If you
+  reproduce it, record what opened the paste.
 - **Never quit or kill a session** (`kill-session`, `leader q`, `q` in window
   mode). Ending a session deletes its saved state. Detaching is safe.
 - The rail labels agents in *other* sessions as `<session> <workspace>`, not by
