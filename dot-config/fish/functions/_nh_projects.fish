@@ -188,11 +188,11 @@ end
 
 # nh projects open [project] — open a project's tuios session, creating it if
 # needed. With no project: the one this folder is in, else a picker (most
-# recent session first). Outside tuios it starts tuios so leader S / leader l
-# can switch it later; inside tuios it switches the current window.
+# recent session first). Outside tuios it attaches; inside tuios it switches
+# the current window in place (tuios 0.9.0's switch-session).
 #
-# The engine is tsesh (~/.config/tuios/tsesh), part of the tuios trial: tuios
-# can't switch a client from a script, so tsesh restarts it in a loop.
+# The engine is tsesh (~/.config/tuios/tsesh), part of the tuios trial, which
+# also backs leader s (picker) and leader l (last session).
 # Session names: "org › repo" for ~/Projects, the registered name otherwise.
 function _nh_projects_open
     set -l project

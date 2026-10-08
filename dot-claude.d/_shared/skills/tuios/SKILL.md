@@ -40,11 +40,18 @@ You are inside tuios when `TUIOS_ENV=1`. `TUIOS_PANE_ID` is your own window, and
 - Keys, so you can tell him what to press: leader is `Ctrl+\`; window mode is
   `opt+\` (or `opt+esc`). In window mode `m` minimizes and `shift+1`…`9`
   restores minimized window N; `leader m N` does the same from the terminal.
-  `leader S` is his session picker and `leader l` the last session — both
-  from **tsesh** (`~/.config/tuios/tsesh/`), which only works when tuios was
-  started with **`nh open`** (`nh projects open`). From a pane, `nh open
-  <project>` switches his window to that project's session, creating it if
-  needed — use that rather than inventing a session name.
+  `leader s` is his session picker (as in tmux + sesh) and `leader l` the
+  last session, both from **tsesh** (`~/.config/tuios/tsesh/`); `leader S`
+  is tuios's scrollback browser and `leader [` copy mode. From a pane,
+  `nh open <project>` (`nh projects open`) switches his window to that
+  project's session, creating it if needed: use that rather than inventing
+  a session name.
+- A layout watcher (`~/.config/tuios/layout/`) reshapes master-stack
+  sessions on its own: 2 windows → master right at 60%, 3+ → master
+  centered at 40% when the side columns get ≥ 80 columns, else right at 60%
+  with the rest stacked. Don't fight it with manual layout commands; name
+  any popup you open (`tuios popup --name ...`) and add the name to
+  `TUIOS_LAYOUT_IGNORE` if it shouldn't count as a window.
 - Agent windows name themselves `<folder> - CC [<account>]` (the `claude`
   wrapper does it), so the rail shows the project.
 
