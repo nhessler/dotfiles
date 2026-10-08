@@ -84,6 +84,8 @@ dot-claude/shell-snapshots/
 dot-claude.d/*/shell-snapshots/
 dot-claude/skills/synced/
 dot-claude.d/*/skills/synced/
+dot-claude/skills/.trash/
+dot-claude.d/*/skills/.trash/
 dot-claude/stats-cache.json
 dot-claude.d/*/stats-cache.json
 dot-claude/statsig/
