@@ -23,8 +23,10 @@ You are inside tuios when `TUIOS_ENV=1`. `TUIOS_PANE_ID` is your own window, and
 
 ## Nathan's setup
 
-- **One session per repo**, named `org::repo` (e.g. `nhessler::dotfiles`,
-  `lolollc::lolo_gifts`), with **one workspace per session**. All of a
+- **One session per repo**, named `org › repo` — spaces around U+203A (e.g.
+  `nhessler › dotfiles`, `lolollc › lolo_gifts`); anything outside
+  `~/Projects` is just its folder name (`BuJo`). **One workspace per
+  session**. All of a
   project's windows — agent, server, tests — are tiled together in that one
   workspace. Don't create or move things to other workspaces.
 - He *can* minimize windows to get them out of the way, but that's his call,
@@ -38,7 +40,11 @@ You are inside tuios when `TUIOS_ENV=1`. `TUIOS_PANE_ID` is your own window, and
 - Keys, so you can tell him what to press: leader is `Ctrl+\`; window mode is
   `opt+\` (or `opt+esc`). In window mode `m` minimizes and `shift+1`…`9`
   restores minimized window N; `leader m N` does the same from the terminal.
-  `leader S` is the session switcher.
+  `leader S` is his session picker and `leader l` the last session — both
+  from **tsesh** (`~/.config/tuios/tsesh/`), which only works when tuios was
+  started with **`nh open`** (`nh projects open`). From a pane, `nh open
+  <project>` switches his window to that project's session, creating it if
+  needed — use that rather than inventing a session name.
 - Agent windows name themselves `<folder> - CC [<account>]` (the `claude`
   wrapper does it), so the rail shows the project.
 
@@ -48,8 +54,8 @@ He does not want work hidden behind the prompt. Servers, watchers and test
 runners get their own **named** window in the current session, **tiled and
 visible** by default. Minimize only when he asks.
 
-Everything below was verified end to end on tuios 0.8.5 (2026-10-07). Note
-which verbs need `local:` (see Gotchas).
+Everything below was verified end to end on tuios 0.8.5 (2026-10-07). Always
+quote `"$S"` — session names contain spaces.
 
 ### The trap: `wait-for window-output` searches scrollback
 
@@ -64,13 +70,13 @@ prints `READY` without the command containing it.)
 ### Common setup
 
 ```sh
-S="$TUIOS_SESSION"   # e.g. nhessler::dotfiles
+S="$TUIOS_SESSION"   # e.g. "nhessler › dotfiles" -- always quote it
 
 # Named window, no focus steal. Address it by name from here on.
 tuios new-window -s "$S" tests --cwd "$PWD" --no-focus
 
 # The pane's finished-command count. Read it BEFORE sending a command.
-cmdseq() { tuios list-windows -s "local:$S" --json \
+cmdseq() { tuios list-windows -s "$S" --json \
   | jq -r --arg w "$1" '.windows[] | select(.display_name==$w) | .command_seq'; }
 ```
 
@@ -83,9 +89,9 @@ so the shell survives and he can rerun or restart it.
 
 ```sh
 n=$(cmdseq tests)
-tuios send-text -s "local:$S" -w tests $'mix test\n'
-tuios wait-for command-finished -s "local:$S" -w tests --command-seq "$n" --timeout 600000
-tuios capture-pane -s "local:$S" -w tests --last-command    # only that run's output
+tuios send-text -s "$S" -w tests $'mix test\n'
+tuios wait-for command-finished -s "$S" -w tests --command-seq "$n" --timeout 600000
+tuios capture-pane -s "$S" -w tests --last-command    # only that run's output
 ```
 
 `--command-seq` is race-free: it matches once the pane has finished more than
@@ -101,10 +107,10 @@ readiness wait can't race it:
 
 ```sh
 n=$(cmdseq server)
-tuios send-text -s "local:$S" -w server $'clear\n'
-tuios wait-for command-finished -s "local:$S" -w server --command-seq "$n" --timeout 10000
-tuios send-text -s "local:$S" -w server $'mix phx.server\n'
-tuios wait-for window-output -s "local:$S" -w server --pattern 'Running' --timeout 120000
+tuios send-text -s "$S" -w server $'clear\n'
+tuios wait-for command-finished -s "$S" -w server --command-seq "$n" --timeout 10000
+tuios send-text -s "$S" -w server $'mix phx.server\n'
+tuios wait-for window-output -s "$S" -w server --pattern 'Running' --timeout 120000
 ```
 
 `clear` erases that window's history; fine for a window you're (re)starting a
@@ -113,7 +119,7 @@ server in, but ask before clearing a window he's been using.
 ### Reading output
 
 ```sh
-tuios capture-pane -s "local:$S" -w server --scrollback --lines 40   # the tail
+tuios capture-pane -s "$S" -w server --scrollback --lines 40   # the tail
 ```
 
 Without `--scrollback`, `--lines` only trims the **visible screen**, not the
@@ -129,15 +135,14 @@ Don't close windows he may still want — ask first. To close one you opened:
 
 ## Gotchas found so far
 
-- **`::` in session names collides with tuios's `host::session` syntax**, and
-  verbs disagree about the fix (tuios 0.8.x, tested 2026-10-06):
-
-  | Needs `-s "local:$S"` | Works with the bare `-s "$S"` |
-  |---|---|
-  | `send-text`, `capture-pane`, `wait-for`, `list-windows` | `set-window` (and **rejects** `local:`), `new-window`, `run-command` |
-
-  If a verb says "unknown host", add `local:`; if it says "session local:…
-  not found", drop it.
+- **Never use `:` or `/` in a session name.** tuios reads `host::session`
+  (and `:` generally) as a remote host, so most verbs fail with "unknown
+  host"; `/` is refused outright. Sessions used to be `org::repo` and were
+  renamed on 2026-10-07. If `$TUIOS_SESSION` still holds a `::` name, your
+  pane predates the rename: tuios keeps the old name reaching the session
+  for existing panes, but the CLI still needs `-s "local:$S"` for
+  `send-text`, `capture-pane`, `wait-for` and `list-windows` there (and
+  `set-window` rejects `local:`). Better: ask him to restart that shell.
 - **`tuios config apply` is refused from an agent pane** (by design). Edit
   `~/.config/tuios/config.toml` if asked, then ask Nathan to run
   `tuios config apply` from a terminal **outside** tuios.
@@ -154,9 +159,9 @@ Don't close windows he may still want — ask first. To close one you opened:
   Fix — end the paste, then clear the line:
 
   ```sh
-  tuios send-text -s "local:$S" -w <window> $'\e[201~'
-  tuios send-text -s "local:$S" -w <window> $'\x15'
-  tuios capture-pane -s "local:$S" -w <window> --lines 3   # expect a clean prompt
+  tuios send-text -s "$S" -w <window> $'\e[201~'
+  tuios send-text -s "$S" -w <window> $'\x15'
+  tuios capture-pane -s "$S" -w <window> --lines 3   # expect a clean prompt
   ```
 
   Popping the kitty keyboard mode (`printf '\e[<99u'`) does NOT fix it, and
