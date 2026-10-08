@@ -1,7 +1,7 @@
 # Completions for nh command
 complete -c nh -f
 
-set -l top_cmds deps rig setup outdated update sync add-keys claude caddy projects secrets wave help
+set -l top_cmds deps rig setup outdated update sync add-keys claude caddy projects open secrets wave help
 
 # Top-level subcommands
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a rig -d "Configure this machine: setup, defaults, fonts"
@@ -11,7 +11,8 @@ complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a update -d "(ali
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a add-keys -d "Add SSH keys to agent using keychain"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a claude -d "Open Claude Code in a named tab"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a caddy -d "Manage per-project Caddyfile.local imports"
-complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a projects -d "List projects (~/Projects plus registered externals)"
+complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a projects -d "Projects (~/Projects plus registered externals): list, open"
+complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a open -d "(alias) nh projects open"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a secrets -d "Manage machine-local fish env secrets"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a wave -d "Wave XLR helpers: leds (set colors), fix (reinstall)"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a help -d "Show help message"
@@ -110,9 +111,12 @@ complete -c nh -n "__fish_seen_subcommand_from rig; and not __fish_seen_subcomma
 complete -c nh -n "__fish_seen_subcommand_from rig; and __fish_seen_subcommand_from setup" -l skip-mas -d "Skip Mac App Store apps"
 
 # projects sub-subcommands + flags
-set -l projects_subs list ls help
+set -l projects_subs list ls open help
 complete -c nh -n "__fish_seen_subcommand_from projects; and not __fish_seen_subcommand_from $projects_subs" -a list -d "List projects (the default)"
+complete -c nh -n "__fish_seen_subcommand_from projects; and not __fish_seen_subcommand_from $projects_subs" -a open -d "Open a project's tuios session"
 complete -c nh -n "__fish_seen_subcommand_from projects; and not __fish_seen_subcommand_from $projects_subs" -a help -d "Show projects command help"
-complete -c nh -n "__fish_seen_subcommand_from projects" -s o -l org -x -a "(command ls ~/Projects 2>/dev/null)" -d "Only projects under this org"
-complete -c nh -n "__fish_seen_subcommand_from projects" -l no-org -d "Only registered projects outside ~/Projects"
-complete -c nh -n "__fish_seen_subcommand_from projects" -l paths -d "Include full filesystem paths"
+complete -c nh -n "__fish_seen_subcommand_from projects; and not __fish_seen_subcommand_from open" -s o -l org -x -a "(command ls ~/Projects 2>/dev/null)" -d "Only projects under this org"
+complete -c nh -n "__fish_seen_subcommand_from projects; and not __fish_seen_subcommand_from open" -l no-org -d "Only registered projects outside ~/Projects"
+complete -c nh -n "__fish_seen_subcommand_from projects; and not __fish_seen_subcommand_from open" -l paths -d "Include full filesystem paths"
+# open (nh projects open, and its alias nh open): project names
+complete -c nh -n "__fish_seen_subcommand_from open" -a "(nh projects)" -d "project"

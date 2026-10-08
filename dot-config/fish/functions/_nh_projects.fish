@@ -7,6 +7,8 @@
 #   nh projects list -o|--org <org>    Only that org, printed as <name>
 #   nh projects list --no-org          Only registered projects outside ~/Projects
 #   nh projects list --paths           Include full filesystem paths
+#   nh projects open [project]         Open a project's tuios session
+#                                      (top-level alias: nh open)
 #
 # The bare org positional (`nh projects nhessler`) was retired 2026-08-25 in
 # favour of --org: a positional that silently changed the output shape meant
@@ -20,6 +22,7 @@ function _nh_projects_help
     echo ""
     echo "Commands:"
     echo "  list                 List projects (the default — bare 'nh projects' runs it)"
+    echo "  open [project]       Open a project's tuios session (alias: nh open)"
     echo "  help                 Show this help message"
     echo ""
     echo "Options:"
@@ -67,6 +70,8 @@ function _nh_projects
     switch $argv[1]
         case list ls
             _nh_projects_list $argv[2..-1]
+        case open
+            _nh_projects_open $argv[2..-1]
         case help -h --help
             _nh_projects_help
         case '-*'
@@ -179,4 +184,50 @@ function _nh_projects_list
             end
         end
     end | sort
+end
+
+# nh projects open [project] — open a project's tuios session, creating it if
+# needed. With no project: the one this folder is in, else a picker (most
+# recent session first). Outside tuios it starts tuios so leader S / leader l
+# can switch it later; inside tuios it switches the current window.
+#
+# The engine is tsesh (~/.config/tuios/tsesh), part of the tuios trial: tuios
+# can't switch a client from a script, so tsesh restarts it in a loop.
+# Session names: "org › repo" for ~/Projects, the registered name otherwise.
+function _nh_projects_open
+    set -l project
+    for arg in $argv
+        switch $arg
+            case -h --help
+                echo "Usage: nh projects open [project]   (alias: nh open)"
+                echo ""
+                echo "Open a project's tuios session, creating it if needed."
+                echo "With no project: the one this folder is in, else a picker."
+                echo "Takes the names 'nh projects' prints, or a bare repo name."
+                return 0
+            case '-*'
+                echo "nh projects open: unknown option '$arg'" >&2
+                return 1
+            case '*'
+                if test -n "$project"
+                    echo "nh projects open: takes one project, got '$project' and '$arg'" >&2
+                    return 1
+                end
+                set project $arg
+        end
+    end
+
+    set -l tsesh ~/.config/tuios/tsesh/tsesh
+    if not test -x $tsesh
+        echo "nh projects open: tsesh not found at $tsesh (part of the tuios trial)" >&2
+        return 1
+    end
+
+    if test -z "$project"
+        $tsesh
+        return $status
+    end
+
+    set -l path (_nh_project_resolve $project); or return 1
+    $tsesh $path
 end

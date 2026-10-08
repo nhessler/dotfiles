@@ -1,6 +1,6 @@
 ---
 name: nh
-description: Nathan's personal CLI helper (nh command) for dotfiles management — subcommands for rig (machine setup/defaults/fonts), deps (status/outdated/update/track/mark), add-keys, claude, caddy, projects, wave, and secrets.
+description: Nathan's personal CLI helper (nh command) for dotfiles management — subcommands for rig (machine setup/defaults/fonts), deps (status/outdated/update/track/mark), add-keys, claude, caddy, projects (list/open — `nh open` opens a project's tuios session), wave, and secrets.
 trigger: when the user mentions nh, dotfiles management, SSH key issues, outdated packages, upgrading packages, project listing, or system setup. ALSO when the user asks how to store a secret, credential, API key, token, or environment variable in fish/shell — steer them to `nh secrets` and NEVER recommend `set -U`/`set -Ux` for a secret (fish_variables is tracked in git). For nh claude / multi-account specifics read references/claude.md; for nh caddy specifics read references/caddy.md; for nh deps track specifics read references/track.md.
 ---
 
@@ -54,6 +54,12 @@ rather than `sync` because the Brewfile is a curated reinstall list, not a mirro
 `sync`'s `keep|remove|skipped|reset` sub-verbs moved under it intact (which is also
 why the group verb couldn't just be `keep` — that name was taken one level down).
 `nh update` and `nh outdated` stay as documented top-level aliases.
+
+**Top-level alias rule:** grammar stays noun + verb, but a verb used constantly
+may also get a top-level shortcut (`docker ps` beside `docker container ls`).
+Today: `nh outdated`, `nh update` (→ `nh deps …`) and `nh open` (→ `nh projects
+open`, added 2026-10-07). The grouped form is the canonical one in help and
+docs; the alias is a convenience, never the only way in.
 
 **Open (taps and trust).** `track` has no tap category, so taps get no curation
 loop. But note the Brewfile is *correct* today — verified 2026-09-02: six
@@ -150,6 +156,8 @@ Manages per-project `Caddyfile.local` imports against a master Caddyfile. Subcom
 
 ### nh projects
 Lists projects under `~/Projects/<org>/<name>` as `<org>/<name>`, **plus** registered projects that live outside that tree (read from `~/.local/state/nh/projects` — e.g. an Obsidian vault under `~/Library`), printed as a bare `<name>`. Bare `nh projects` runs `list`. `-o/--org <org>` scopes to one org and prints just `<name>`; `--no-org` shows only the registered externals; `--paths` adds the full filesystem path (tab-separated). `--org` and `--no-org` are mutually exclusive.
+
+**`nh projects open [project]`** (alias **`nh open`**) opens a project's tuios session, creating it if needed: with no project, the one the current folder is in, else an fzf picker (open sessions most recent first, then every project). Outside tuios it starts tuios; inside tuios it switches the current window. Session names are `org › repo` (U+203A with spaces — `:` and `/` break tuios) for `~/Projects`, the registered name otherwise. The engine is **tsesh** in `~/.config/tuios/tsesh/` (bash; tuios can't switch a client from a script, so tsesh restarts the client in a loop), which also backs tuios's `leader S` picker and `leader l` last-session keys. tsesh reads the same project sources directly (folder scan + registry) for speed. It is **part of the tuios trial**: tsesh is untracked, and `open` errors cleanly if it's missing.
 
 The bare org positional (`nh projects nhessler`) was **retired 2026-08-25** — a positional that silently changed the output shape meant re-reading the help to know which form you were in. It now errors with a pointer to `--org`. Note `nh caddy` completions feed off `nh projects`, so externals became tab-completable there as a side effect.
 

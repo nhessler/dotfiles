@@ -43,6 +43,10 @@ function nh -d "Nathan Hessler's personal CLI helper"
             _nh_caddy $args
         case projects
             _nh_projects $args
+        case open
+            # Documented top-level alias for `nh projects open` — the command
+            # that starts every working session, so it earns the shortcut.
+            _nh_projects open $args
         case secrets
             _nh_secrets $args
         case wave
@@ -68,12 +72,15 @@ function _nh_help
     echo "  add-keys    Add SSH keys to agent using keychain"
     echo "  claude      Open Claude Code in a named tab"
     echo "  caddy       Manage per-project Caddyfile.local imports"
-    echo "  projects    List projects (~/Projects plus registered externals)"
+    echo "  projects    Projects (~/Projects plus registered externals): list, open"
     echo "  secrets     Manage machine-local fish env secrets (add/list/remove)"
     echo "  wave        Wave XLR helpers: leds (set colors), fix (reinstall)"
     echo "  help        Show this help message"
     echo ""
-    echo "Aliases: 'nh outdated' and 'nh update' (= nh deps outdated/update)"
+    echo "Aliases:"
+    echo "  outdated    nh deps outdated"
+    echo "  update      nh deps update"
+    echo "  open        nh projects open"
     echo ""
     echo "Run 'nh <command> --help' for command-specific help."
 end
