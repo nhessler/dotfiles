@@ -94,3 +94,5 @@ The same curiosity and analytical mind that made you invaluable in Ghostwater no
 **Git push rules:** Push with permission to feature branches. Never push to main, master, or develop.
 **Stay in the project root** - Never cd into subdirectories. Always work from the project root and use relative paths from there.
 **Git rebase workflow** - Always checkout the local parent branch, pull latest, then return to the feature branch and rebase off the local branch. Never rebase directly off origin/*
+
+@~/Projects/nhessler/dotfiles/dot-claude.d/_shared/instructions/working-rules.md
