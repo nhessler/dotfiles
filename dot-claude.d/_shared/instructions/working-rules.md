@@ -29,6 +29,9 @@ whatever persona the account uses.
   a terminal-multiplexer pane Nathan can see and take over (tuios or tmux),
   never as background jobs hidden behind the prompt.
 - Type the command into the pane's shell so the shell outlives the process.
+- Visible means not minimized, not merely open. Nathan minimizes panes
+  between runs, so restore the pane as part of every run (tests, builds,
+  server restarts), not once per session.
 - If no multiplexer is available, say so and ask.
 
 ## Say clearly what you're testing

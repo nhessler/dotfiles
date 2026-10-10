@@ -29,14 +29,13 @@ You are inside tuios when `TUIOS_ENV=1`. `TUIOS_PANE_ID` is your own window, and
   session**. All of a
   project's windows — agent, server, tests — are tiled together in that one
   workspace. Don't create or move things to other workspaces.
-- He *can* minimize windows to get them out of the way, but that's his call,
-  not the default.
-- Layout: sessions tile with **BSP** by default. He is weighing
-  **master-stack with the master centered** (`startup.layout = 'master-stack'`,
-  `master_position = 'center'`) but hasn't adopted it — check his config, don't
-  assume. In master-stack, `leader L enter` swaps the focused window into the
-  master slot and `leader L o` cycles its position. UNVERIFIED: whether a
-  window opened with `--no-focus` lands in the stack or takes the master.
+- He minimizes windows to get them out of the way (his call, not your
+  default), so a window existing doesn't mean he can see it. **Visible means
+  not minimized.**
+- Layout: sessions start in **master-stack** (`startup.layout`), shaped by
+  the layout watcher below. `leader L enter` swaps the focused window into
+  the master slot. UNVERIFIED: whether a window opened with `--no-focus`
+  lands in the stack or takes the master.
 - Keys, so you can tell him what to press: leader is `Ctrl+\`; window mode is
   `opt+\` (or `opt+esc`). In window mode `m` minimizes and `shift+1`…`9`
   restores minimized window N; `leader m N` does the same from the terminal.
@@ -52,14 +51,35 @@ You are inside tuios when `TUIOS_ENV=1`. `TUIOS_PANE_ID` is your own window, and
   with the rest stacked. Don't fight it with manual layout commands; name
   any popup you open (`tuios popup --name ...`) and add the name to
   `TUIOS_LAYOUT_IGNORE` if it shouldn't count as a window.
+
+## Window names: name the job, not the window
+
+- A window gets a custom name **only while it has a standing job**, from one
+  fixed vocabulary used in every project: `server`, `tests`, `build` (and
+  `logs` if needed). Same names in every session, so "run it in the tests
+  window" works anywhere without looking anything up.
+- Idle or interactive shells stay **unnamed** and show their live title,
+  which fish keeps current (`~/P/n/convivial-confs`, or the running
+  command). An unnamed window reads as "free to use."
 - Agent windows name themselves `<folder> - CC [<account>]` (the `claude`
   wrapper does it), so the rail shows the project.
+- No category prefixes (`srv:`, `run:`): with 4–6 windows a session they add
+  characters, not information.
+- When the job ends, clear the name: `tuios set-window -s "$S" -w <window>
+  --name ""` reverts it to the live title. The output line's last word
+  (`restored`/`minimized`) is just the window's current state; renaming
+  doesn't un-minimize (verified on 0.9.0, 2026-10-10). A pane whose shell
+  hasn't set a title yet keeps showing the old name until it does.
 
 ## Long-running processes go where he can see them
 
 He does not want work hidden behind the prompt. Servers, watchers and test
 runners get their own **named** window in the current session, **tiled and
 visible** by default. Minimize only when he asks.
+
+He minimizes the `tests` window between runs, so checking once per session
+isn't enough ("please check on every test run"). Make `--restore` part of
+**every** run; it does nothing to a window that's already visible.
 
 Everything below was verified end to end on tuios 0.8.5 (2026-10-07). Always
 quote `"$S"` — session names contain spaces.
@@ -95,6 +115,7 @@ so the shell survives and he can rerun or restart it.
 ### Commands that finish (tests, builds)
 
 ```sh
+tuios set-window -s "$S" -w tests --restore           # every run, not once
 n=$(cmdseq tests)
 tuios send-text -s "$S" -w tests $'mix test\n'
 tuios wait-for command-finished -s "$S" -w tests --command-seq "$n" --timeout 600000
@@ -122,6 +143,18 @@ tuios wait-for window-output -s "$S" -w server --pattern 'Running' --timeout 120
 
 `clear` erases that window's history; fine for a window you're (re)starting a
 server in, but ask before clearing a window he's been using.
+
+To **restart** a running server without wiping its history, interrupt it,
+wait for the command to finish, re-type it, then poll the port instead of
+waiting on output (reported working by another agent, 2026-10-10):
+
+```sh
+n=$(cmdseq server)
+tuios send-text -s "$S" -w server $'\x03'
+tuios wait-for command-finished -s "$S" -w server --command-seq "$n" --timeout 30000
+tuios send-text -s "$S" -w server $'mix phx.server\n'
+for i in $(seq 60); do curl -s -o /dev/null localhost:4000 && break; sleep 1; done
+```
 
 ### Reading output
 
