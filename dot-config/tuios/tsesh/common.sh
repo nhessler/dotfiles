@@ -149,13 +149,16 @@ picker_colors='fg:8,fg+:15:bold,bg+:#3e3d32,hl:6,hl+:6:bold,query:15,prompt:6,po
 
 # fzf over picker rows on stdin. Prints the choice as name<TAB>dir; fails
 # if cancelled. The cursor starts below the ▶ row, if there is one.
+# --sync + start (not load): keys pressed before the list is up (arrows
+# included) are applied after the cursor is placed, instead of the cursor
+# placement undoing them.
 pick_fzf() {
   local rows start=1 pick
   rows=$(cat)
   case ${rows%%$'\n'*} in *▶*) start=2 ;; esac
   pick=$(printf '%s\n' "$rows" |
     fzf --ansi --reverse --no-sort --delimiter=$'\t' --with-nth=1 \
-        --prompt='session> ' --bind="load:pos($start)" --header="$picker_header" \
+        --prompt='session> ' --sync --bind="start:pos($start)" --header="$picker_header" \
         --color="$picker_colors"
   ) || return 1
   printf '%s\n' "${pick#*$'\t'}"
@@ -163,19 +166,6 @@ pick_fzf() {
 
 # The whole picker, in this terminal ($1: the current session, if any).
 choose() { picker_rows "$1" | pick_fzf; }
-
-# Popup size for picker rows on stdin, as "width height" in cells: wide
-# enough for the longest row and the header, tall enough for every row,
-# capped at $1 x $2 (the window size).
-picker_size() {
-  perl -CSDA -ne '
-    BEGIN { $h = shift; $w = length($h =~ s/\e\[[0-9;]*m//gr) }
-    s/\t.*//s; s/\e\[[0-9;]*m//g;
-    $w = length if length > $w; $n++;
-    END { printf "%d %d\n", $w + 6, $n + 5 }
-  ' "$picker_header" |
-    awk -v W="$1" -v H="$2" '{ w = $1 < W ? $1 : W; h = $2 < H ? $2 : H; print w, h }'
-}
 
 # Show session $1 (creating it in folder $2 if it doesn't exist; a $1 of "+"
 # always creates a new one, see new_session_name). Inside tuios -- $3 is the

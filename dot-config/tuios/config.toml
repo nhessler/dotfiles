@@ -485,9 +485,13 @@ launcher = ['alt+space']
 
 [[keybindings.command]]
 key = 'prefix+s'
-type = 'shell'
+type = 'popup'
+width = '64'
+height = '80%'
 command = '~/.config/tuios/tsesh/pick'
-description = 'Pick or create a session (tsesh)'
+# Also the popup's name and border title; the layout watcher skips windows
+# named "sessions", so keep the two in step.
+description = 'sessions'
 
 [[keybindings.command]]
 key = 'prefix+l'
