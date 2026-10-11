@@ -210,8 +210,10 @@ Don't close windows he may still want — ask first. To close one you opened:
   (verified), so apply it freely. Cause unknown: plain `send-text` doesn't
   open a paste, and injecting `$'\e[200~'` did not reproduce it. If you
   reproduce it, record what opened the paste.
-- **Never quit or kill a session** (`kill-session`, `leader q`, `q` in window
-  mode). Ending a session deletes its saved state. Detaching is safe.
+- **Never quit or kill a session** (`kill-session`, `leader Q`, `Q` in window
+  mode; quit is on shift+Q in his config). Ending a session deletes its
+  saved state. Detaching is safe. Lowercase `leader q` is the pane labels
+  (`display_panes`): a big number on each pane, type it to focus.
 - The rail labels agents in *other* sessions as `<session> <workspace>`, not by
   window name. That's tuios's rendering, not a naming failure.
 - Config lives in `dot-config/tuios/` in the dotfiles repo (via
