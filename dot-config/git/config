@@ -10,6 +10,9 @@
   sign = "!f() { git config --local user.name \"Nathan Hessler\" && git config --local user.email $1 && git config --local commit.allowUnsigned true; }; f"
   logg = "log --graph --oneline"
   secure = "!fish -c 'git-secure $argv' --"
+  # git diff, opened in hunk when it's installed (else the usual pager).
+  # Shell aliases run from the repo root; cd back so relative paths work.
+  hunk = "!f() { cd \"${GIT_PREFIX:-.}\" || exit; if command -v hunk >/dev/null 2>&1; then git -c core.pager='hunk pager' diff \"$@\"; else git diff \"$@\"; fi; }; f"
 [core]
   editor = emacsclient -c
 [github]
