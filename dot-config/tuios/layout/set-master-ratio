@@ -1,0 +1,11 @@
+#!/bin/bash
+# set-master-ratio PERCENT [SESSION]: set the master pane's width exactly.
+# Needs tuios 0.9.0+, where `set-layout --equalize` resets the master-stack
+# split to the configured master_ratio. Side effect (tuios's, not ours): with
+# a client attached, set-config also saves master_ratio into config.toml.
+target=$1
+session=${2:-$TUIOS_SESSION}
+[ -n "$target" ] && [ -n "$session" ] || { echo "usage: set-master-ratio PERCENT [SESSION]" >&2; exit 2; }
+
+tuios set-config -s "$session" appearance.master_ratio "$target" >/dev/null || exit 1
+tuios set-layout -s "$session" --equalize >/dev/null

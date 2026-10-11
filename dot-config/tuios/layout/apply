@@ -1,0 +1,48 @@
+#!/bin/bash
+# apply [SESSION]: shape a master-stack session for its window count and the
+# width of the client showing it. Safe to run any time; it only changes what
+# is out of shape. Called by the layout watcher and the after-resize and
+# after-attach hooks.
+#
+#   1 window                  left alone
+#   2 windows                 master right at $R2 %
+#   3+, side columns >= MIN   master center at $R3 %, the rest either side
+#   3+, too narrow for that   master right at $R2 %, the rest stacked left
+#
+# Only touches sessions in the master-stack layout, and only while a client
+# shows them (tuios needs one to lay out; after-attach catches up later).
+R2=${TUIOS_LAYOUT_RATIO_2:-60}
+R3=${TUIOS_LAYOUT_RATIO_3:-40}
+MIN=${TUIOS_LAYOUT_MIN_COL:-80}
+# Window names that never count: popups are listed like windows while open,
+# so ours are named (tsesh's picker is "sessions"). Comma-separated.
+IGNORE=${TUIOS_LAYOUT_IGNORE:-sessions}
+
+session=${1:-${TUIOS_SESSION_ID:-$TUIOS_SESSION}}
+[ -n "$session" ] || exit 0
+here=$(cd "$(dirname "$0")" && pwd)
+
+tuios list-clients --json 2>/dev/null |
+  jq -e --arg s "$session" 'any(.[]; .session == $s)' >/dev/null || exit 0
+
+read -r mode ratio width ws < <(tuios session-info -s "$session" --json |
+  jq -r '"\(.layout_mode) \(.master_ratio * 100 | round) \(.width) \(.current_workspace)"')
+[ "$mode" = master-stack ] || exit 0
+
+# Tiled windows: on the workspace on screen, not minimized, not ignored.
+n=$(tuios list-windows -s "$session" --json |
+    jq --argjson ws "$ws" --arg ignore "$IGNORE" '
+      ($ignore | split(",")) as $skip |
+      [.windows[] | select(.workspace == $ws and (.minimized | not)
+                           and ((.custom_name // "") as $n | $skip | index($n) | not))]
+      | length')
+[ "$n" -ge 2 ] || exit 0
+
+position=right want=$R2
+if [ "$n" -ge 3 ] && [ $(( width * (100 - R3) / 200 )) -ge "$MIN" ]; then
+  position=center want=$R3
+fi
+
+tuios set-layout -s "$session" --master-position "$position" >/dev/null
+# The ratio only when it's off: setting it also rewrites config.toml.
+[ "$ratio" = "$want" ] || "$here/set-master-ratio" "$want" "$session"

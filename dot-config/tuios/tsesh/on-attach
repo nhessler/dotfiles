@@ -1,0 +1,17 @@
+#!/bin/bash
+# tuios after-attach hook. It runs in the client (its parent) on every attach
+# and every switch-session, so it can record each client's current and
+# previous session for leader l.
+. "$(dirname "$0")/common.sh"
+
+file="$state/client.$PPID"
+current=$(sed -n 's/^current=//p' "$file" 2>/dev/null)
+prev=$(sed -n 's/^prev=//p' "$file" 2>/dev/null)
+[ -n "$current" ] && [ "$current" != "$TUIOS_SESSION_ID" ] && prev=$current
+printf 'current=%s\nprev=%s\n' "$TUIOS_SESSION_ID" "$prev" > "$file"
+
+# Forget clients that have gone.
+for f in "$state"/client.*; do
+  [ -e "$f" ] || continue
+  kill -0 "${f##*.}" 2>/dev/null || rm -f "$f"
+done

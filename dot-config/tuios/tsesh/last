@@ -1,0 +1,11 @@
+#!/bin/bash
+# leader l: back to the previous session (a `shell` command key).
+. "$(dirname "$0")/common.sh"
+
+# The client showing this session, and what it showed before.
+client=$(tuios list-clients --json |
+         jq -r --arg s "$TUIOS_SESSION" '[.[] | select(.session == $s)][0].pid // empty')
+prev=$(sed -n 's/^prev=//p' "$state/client.$client" 2>/dev/null)
+[ -n "$prev" ] || { echo "tsesh: no previous session yet" >&2; exit 1; }
+has_session "$prev" || { echo "tsesh: $prev is gone" >&2; exit 1; }
+go_to "$prev" "" "$TUIOS_SESSION"

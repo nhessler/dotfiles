@@ -1,0 +1,36 @@
+#!/bin/bash
+# Dock cell: this session's workspaces that have windows, shown only when
+# there are two or more (one workspace per session is the norm, so the
+# strip would just be noise). Each is a rounded pill like tuios's own: the
+# current one white, the others Monokai orange as a nudge back to one
+# workspace with minimized windows; both with dark text. A named workspace
+# shows as "N:name".
+#
+#   workspaces          print the cell
+#   workspaces --next   (on-click) switch to the next occupied workspace
+s=$TUIOS_SESSION
+[ -n "$s" ] || exit 0
+
+list=$(tuios list-workspaces -s "$s" --json 2>/dev/null)
+
+if [ "$1" = --next ]; then
+  next=$(jq -r '
+    [.workspaces[] | select(.window_count > 0 or .current)] as $w
+    | ($w | map(.current) | index(true)) as $i
+    | $w[(($i + 1) % ($w | length))].workspace' <<<"$list")
+  [ -n "$next" ] && tuios run-command -s "$s" SwitchWorkspace "$next" >/dev/null
+  exit 0
+fi
+
+# Pill: rounded caps (Nerd Font half-circles U+E0B6 / U+E0B4) drawn in the
+# pill's color, the label on that color. ANSI slots follow his Ghostty
+# palette: 15 white #fdfff1, 4 orange #fd971f, 0 dark #272822.
+jq -r '
+  def pill($bg; $fg; $text):
+    "\u001b[38;5;\($bg)m\u001b[48;5;\($bg);38;5;\($fg)m\($text)\u001b[0m\u001b[38;5;\($bg)m\u001b[0m";
+  [.workspaces[] | select(.window_count > 0 or .current)]
+  | if length < 2 then empty else
+      map((if .name != "" then "\(.workspace):\(.name)" else "\(.workspace)" end) as $label
+          | if .current then pill(15; 0; $label) else pill(4; 0; $label) end)
+      | join(" ")
+    end' <<<"$list"

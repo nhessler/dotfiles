@@ -1,0 +1,38 @@
+#!/bin/bash
+# watch: run `apply` on a session whenever its tiled windows change --
+# created, closed, minimized, restored, moved to another workspace -- or a
+# client switches to it, and when the terminal showing it changes width.
+# One per daemon; started by the after-attach hook (layout/on-attach) and
+# ends when the daemon's event stream does.
+#
+# tuios has no event or hook for the terminal itself resizing (after-resize
+# is a window settling after a manual resize), so a second loop checks, once
+# a second, the width of each session a client is showing. It's a separate
+# loop because macOS's bash 3.2 can't tell a `read -t` timeout from the end
+# of the stream (both return 1).
+here=$(cd "$(dirname "$0")" && pwd)
+
+watch_widths() {
+  local widths="" now s w
+  while sleep 1; do
+    now=""
+    while read -r s; do
+      [ -n "$s" ] || continue
+      w=$(tuios session-info -s "$s" --json 2>/dev/null | jq -r '.width // empty')
+      [ -n "$w" ] || continue
+      now="$now$s=$w;"
+      case ";$widths" in *";$s=$w;"*) ;; *) "$here/apply" "$s" ;; esac
+    done < <(tuios list-clients --json 2>/dev/null | jq -r '.[].session' | sort -u)
+    widths=$now
+  done
+}
+
+watch_widths &
+poller=$!
+trap 'kill $poller 2>/dev/null' EXIT
+
+tuios subscribe --types window-created,window-closed,window-minimized,window-restored,window-moved,client-session-changed 2>/dev/null |
+  jq --unbuffered -r '.session // empty' |
+  while read -r session; do
+    "$here/apply" "$session"
+  done

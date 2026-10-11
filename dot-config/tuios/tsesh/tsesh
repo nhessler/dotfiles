@@ -1,0 +1,26 @@
+#!/bin/bash
+# The engine behind `nh projects open` / `nh open`; run that, not this.
+#
+#   tsesh             the project this folder is in, else the picker
+#   tsesh <dir>       the project that folder is in
+#   tsesh --pick      the picker
+#
+# Inside tuios it switches the current client in place; outside it attaches.
+. "$(dirname "$0")/common.sh"
+
+current=${TUIOS_ENV:+$TUIOS_SESSION}
+
+if [ "$1" = --pick ]; then
+  target=$(choose "$current") || exit 0
+elif [ -n "$1" ]; then
+  target=$(project_for "$1") || { echo "tsesh: $1 is not in a project" >&2; exit 1; }
+else
+  target=$(project_for "$PWD") || target=$(choose "$current") || exit 0
+fi
+IFS=$'\t' read -r name dir <<<"$target"
+
+if [ -n "$current" ] && [ "$name" = "$current" ]; then
+  echo "already in $name"
+  exit 0
+fi
+go_to "$name" "$dir" "$current"

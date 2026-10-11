@@ -1,0 +1,14 @@
+#!/bin/bash
+# tuios after-attach hook (runs in the client, on every attach and switch):
+# make sure the layout watcher is running, then shape this session now.
+here=$(cd "$(dirname "$0")" && pwd)
+state="${XDG_STATE_HOME:-$HOME/.local/state}/tuios-layout"
+mkdir -p "$state"
+
+pid=$(cat "$state/watch.pid" 2>/dev/null)
+if ! { [ -n "$pid" ] && ps -o command= -p "$pid" 2>/dev/null | grep -q 'layout/watch'; }; then
+  nohup "$here/watch" </dev/null >/dev/null 2>&1 &
+  echo $! > "$state/watch.pid"
+fi
+
+"$here/apply" "$TUIOS_SESSION_ID"

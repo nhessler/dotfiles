@@ -1,0 +1,30 @@
+#!/bin/bash
+# leader s: pick a project. A `shell` command key (it runs in the client), so
+# it can size the popup to the list -- a `popup` key's size is fixed in
+# config.toml. Picking a project without a session creates it.
+#
+#   pick              build the rows, open the popup, switch
+#   pick --fzf FILE   (inside the popup) fzf over the rows in FILE
+. "$(dirname "$0")/common.sh"
+
+if [ "$1" = --fzf ]; then
+  pick_fzf < "$2"
+  exit
+fi
+
+rows=$(mktemp "$state/rows.XXXXXX")
+trap 'rm -f "$rows"' EXIT
+picker_rows "$TUIOS_SESSION" > "$rows"
+
+# At most 90% x 80% of the window.
+read -r W H < <(tuios session-info -s "$TUIOS_SESSION" --json |
+                jq -r '"\(.width * 9 / 10 | floor) \(.height * 8 / 10 | floor)"')
+read -r w h < <(picker_size "$W" "$H" < "$rows")
+
+# Named so the layout watcher can tell it from a real window (a popup is
+# listed like any other window while it's open).
+target=$(tuios popup -s "$TUIOS_SESSION" --name sessions --width "$w" --height "$h" \
+           --capture-stdout -- "$here/pick" --fzf "$rows") || exit 0
+[ -n "$target" ] || exit 0
+IFS=$'\t' read -r name dir <<<"$target"
+go_to "$name" "$dir" "$TUIOS_SESSION"
