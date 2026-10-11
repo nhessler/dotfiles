@@ -1,0 +1,25 @@
+theme = "monokai-diff"
+mode = "unified"
+line_numbers = true
+wrap_lines = false
+hunk_headers = true
+menu_bar = true
+agent_notes = true
+copy_decorations = false
+cursor_line = "row"
+prompt_save_view_preferences = false
+
+# Built-in monokai with Ghostty's Monokai Classic +/- colors; its own
+# (#86b42b/#c4265e) are VS Code's duller ones. Backgrounds are tuned by eye
+# (2026-10-10): lime and dragonfruit hues, darkened and desaturated rather
+# than blended into the olive #272822 (that went muddy). Lines are kept
+# very quiet so syntax colors and comments read cleanly; changed words a
+# step brighter.
+[themes.monokai-diff]
+base = "monokai"
+addedSignColor = "#a6e22e"
+removedSignColor = "#f92672"
+addedBg = "#102008"
+removedBg = "#250919"
+addedContentBg = "#264d13"
+removedContentBg = "#59163d"

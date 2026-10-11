@@ -2,13 +2,13 @@ dot-config/exercism
 dot-config/fish/completions/asdf.fish
 dot-config/git/allowed_signers
 # hunk runtime state, not intent. state.json is install state (version +
-# lastSeenCliVersion); config.toml looks like config but is where the TUI
-# persists its current view -- every key maps to a CLI flag, and toggling
-# anything on screen rewrites the file. Set real defaults with flags instead.
+# lastSeenCliVersion). config.toml IS tracked: hunk only writes it from the
+# "save view preferences?" prompt on quit, which config.toml turns off
+# (prompt_save_view_preferences = false), so on-screen toggles don't persist.
+# If that prompt is ever re-enabled, saved toggles will show up as diffs here.
 # Ignoring FILES, not the directory, so anything else hunk adds later shows up
 # as untracked and gets a deliberate decision instead of being swallowed.
 dot-config/hunk/state.json
-dot-config/hunk/config.toml
 # brew trust's lock file, created next to trust.json on every write. trust.json
 # itself is tracked: it's the curated list of taps a new machine should trust.
 dot-config/homebrew/trust.json.lock
