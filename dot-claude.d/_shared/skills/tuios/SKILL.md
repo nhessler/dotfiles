@@ -39,7 +39,8 @@ You are inside tuios when `TUIOS_ENV=1`. `TUIOS_PANE_ID` is your own window, and
 - Keys, so you can tell him what to press: leader is `Ctrl+\`; window mode is
   `opt+\` (or `opt+esc`). In window mode `m` minimizes and `shift+1`…`9`
   restores minimized window N; `leader m N` does the same from the terminal.
-  `leader s` is his session picker (as in tmux + sesh) and `leader l` the
+  `leader s` is his session picker (as in tmux + sesh; its `+ new session`
+  row always makes a fresh session in `~` named `home`, `home 2`, ...) and `leader l` the
   last session, both from **tsesh** (`~/.config/tuios/tsesh/`); `leader S`
   is tuios's scrollback browser and `leader [` copy mode. From a pane,
   `nh open <project>` (`nh projects open`) switches his window to that
@@ -214,5 +215,6 @@ Don't close windows he may still want — ask first. To close one you opened:
 - The rail labels agents in *other* sessions as `<session> <workspace>`, not by
   window name. That's tuios's rendering, not a naming failure.
 - Config lives in `dot-config/tuios/` in the dotfiles repo (via
-  `XDG_CONFIG_HOME`); state is in `~/.local/state/tuios`. The config is
-  untracked while tuios is on trial.
+  `XDG_CONFIG_HOME`); state is in `~/.local/state/tuios`. tuios is his
+  multiplexer (adopted 2026-10-10) and its config is tracked; because tuios
+  writes UI state back into `config.toml`, expect small diffs there.
