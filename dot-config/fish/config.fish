@@ -80,6 +80,11 @@ starship init fish | source
 # fzf setup
 fzf --fish | source
 
+# fzf colors on Ghostty's Monokai Classic slots, matching the tuios session
+# picker (6 blue, 5 purple, 8 gray, 15 white; #3e3d32 is the theme's
+# selection gray). The picker adds fg:8 on top to gray out unopened projects.
+set -gx FZF_DEFAULT_OPTS "--color=fg+:15:bold,bg+:#3e3d32,hl:6,hl+:6:bold,query:15,prompt:6,pointer:6,marker:5,header:7,info:8,separator:8,scrollbar:8,spinner:6,border:8,gutter:-1"
+
 # for future potential ENV_VAR needs -- https://stackoverflow.com/questions/25632846/how-to-set-environment-variables-in-fish-shell
 
 # default editor — emacsclient connects to running Emacs instance
