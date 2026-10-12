@@ -330,7 +330,7 @@ next_session = [')']
 paste_image = ['V']
 prefix_close_session = ['X']
 prefix_close_window = ['x']
-prefix_command_palette = ['P']
+prefix_command_palette = ['p']
 prefix_debug = ['D']
 prefix_detach = ['d']
 prefix_equalize_splits = ['=']
@@ -480,7 +480,10 @@ terminal_scroll_down = ['shift+down']
 terminal_scroll_up = ['shift+up']
 
 [keybindings.global]
-command_palette = ['ctrl+p']
+# ctrl+p is previous-line in Emacs and macOS text fields; [] hands it back to
+# the pane (leaving the key out would restore the default). The palette
+# is on leader p (prefix_command_palette).
+command_palette = []
 launcher = ['alt+space']
 
 [[keybindings.command]]
