@@ -60,7 +60,9 @@ You are inside tuios when `TUIOS_ENV=1`. `TUIOS_PANE_ID` is your own window, and
   `logs` if needed). Same names in every session, so "run it in the tests
   window" works anywhere without looking anything up.
 - **A named window does only its job.** `tests` runs tests, `server` runs
-  the server. Never borrow one because it happens to be free.
+  the server, `build` runs builds. Never borrow one because it happens to be
+  free, and never chain a second job onto its command line
+  (`vitest run; npm run build` in `tests` is a build in the tests window).
 - **Unnamed windows are for random commands**: a migration, `mix
   deps.get`, a one-off script. Use the session's unnamed window; open one
   only if the session has none.
@@ -120,18 +122,35 @@ so the shell survives and he can rerun or restart it.
 
 ### Commands that finish (tests, builds)
 
+Same recipe for every job; only the window changes. Tests go in `tests`,
+builds in `build`, one-offs in the unnamed window -- see the naming rules.
+
 ```sh
-tuios set-window -s "$S" -w tests --restore           # every run, not once
-n=$(cmdseq tests)
-tuios send-text -s "$S" -w tests $'mix test\n'
-tuios wait-for command-finished -s "$S" -w tests --command-seq "$n" --timeout 600000
-tuios capture-pane -s "$S" -w tests --last-command    # only that run's output
+w=tests                                               # or build, or ...
+tuios set-window -s "$S" -w "$w" --restore            # every run, not once
+n=$(cmdseq "$w")
+tuios send-text -s "$S" -w "$w" $'mix test\n'
+tuios wait-for command-finished -s "$S" -w "$w" --command-seq "$n" --timeout 600000
+tuios capture-pane -s "$S" -w "$w" --last-command     # only that run's output
 ```
 
 `--command-seq` is race-free: it matches once the pane has finished more than
 `$n` commands, even if the command finished before the wait started. The
 result line reports the **exit code**. Relies on the shell marking commands
 (fish does; `list-windows` shows `marks_commands: true`). `--timeout` is ms.
+
+- **The panes run fish, not bash.** fish rejects the whole line at parse
+  time for `$?` (fish: `$status`), `${VAR}`, `$((...))`, and bash
+  `for ...; do`/`if ...; then` blocks (checked with `fish -n` on fish
+  4.9.3). `$(...)`, `&&`, `2>&1` and `VAR=x cmd` are fine. On a parse error
+  nothing runs, so the count never moves and the wait sits out its whole
+  timeout: a "10-minute build" that never started (reported by another
+  agent, 2026-10-12). Write fish syntax, and check the pane
+  (`capture-pane --lines 5`) if a wait runs long.
+- **A brand-new window reports `command_seq: 0` and `marks_commands: false`
+  until its shell has printed a prompt** (reported, 2026-10-12). Before
+  reading `cmdseq` on a window you just opened, wait for `marks_commands`
+  to turn true.
 
 ### Long-running processes (servers never finish)
 
