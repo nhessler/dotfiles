@@ -59,7 +59,12 @@ You are inside tuios when `TUIOS_ENV=1`. `TUIOS_PANE_ID` is your own window, and
   fixed vocabulary used in every project: `server`, `tests`, `build` (and
   `logs` if needed). Same names in every session, so "run it in the tests
   window" works anywhere without looking anything up.
-- Idle or interactive shells stay **unnamed** and show their live title,
+- **A named window does only its job.** `tests` runs tests, `server` runs
+  the server. Never borrow one because it happens to be free.
+- **Unnamed windows are for random commands**: a migration, `mix
+  deps.get`, a one-off script. Use the session's unnamed window; open one
+  only if the session has none.
+- Unnamed shells show their live title,
   which fish keeps current (`~/P/n/convivial-confs`, or the running
   command). An unnamed window reads as "free to use."
 - Agent windows name themselves `<folder> - CC [<account>]` (the `claude`
