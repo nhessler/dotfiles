@@ -47,6 +47,8 @@ function _nh_update_emacs
     if command -q emacs
         echo "  Refreshing package index..."
         emacs --batch \
+            -l ~/.config/emacs/lisp/nh-package-archives.el \
+            --eval '(package-initialize)' \
             --eval '(package-refresh-contents)' \
             --eval '(package-upgrade-all)' \
             2>&1 | grep -v "^Contacting\|^Package\|^Done\|^Importing\|^\$"

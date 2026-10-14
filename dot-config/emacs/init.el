@@ -60,13 +60,9 @@
 
 (require 'package)
 
-;; Package repositories
-;; MELPA has the most packages, ELPA is official GNU
-(setq package-archives
-      '(("melpa" . "https://melpa.org/packages/")
-        ("melpa-stable" . "https://stable.melpa.org/packages/")
-        ("gnu" . "https://elpa.gnu.org/packages/")
-        ("nongnu" . "https://elpa.nongnu.org/nongnu/")))
+;; Package repositories: in their own file so nh deps' batch runs, which
+;; skip init.el, use the same list.
+(load (expand-file-name "lisp/nh-package-archives" user-emacs-directory) nil t)
 
 ;; Initialize packages
 (package-initialize)

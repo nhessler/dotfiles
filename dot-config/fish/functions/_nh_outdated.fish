@@ -248,12 +248,23 @@ function _nh_outdated_emacs
     end
 
     echo "  Checking for updates..."
-    set -l outdated (emacs --batch \
+    # Package names come back tagged OUTDATED:, so Emacs's own chatter can't
+    # be counted as a package; an archive that failed to download is
+    # reported on its own.
+    set -l output (emacs --batch \
+        -l ~/.config/emacs/lisp/nh-package-archives.el \
+        --eval '(package-initialize)' \
         --eval '(package-refresh-contents)' \
-        --eval '(let ((upgrades (package--upgradeable-packages))) (if upgrades (dolist (pkg upgrades) (message "%s" (package-desc-name pkg))) (message "ALL_UP_TO_DATE")))' \
-        2>&1 | grep -v "^Contacting\|^Package\|^Done\|^Importing\|^\$")
+        --eval '(dolist (pkg (package--upgradeable-packages)) (message "OUTDATED:%s" pkg))' \
+        2>&1)
+    set -l outdated (string replace --filter OUTDATED: '' -- $output)
+    set -l failed (string match --regex --groups-only "^Failed to download ‘(.*)’ archive" -- $output)
 
-    if test (count $outdated) -eq 1; and test "$outdated[1]" = "ALL_UP_TO_DATE"
+    for archive in $failed
+        echo "  Couldn't reach the $archive archive; its packages weren't checked"
+    end
+
+    if test (count $outdated) -eq 0
         echo "  Everything up to date"
     else
         echo "  "(count $outdated)" packages outdated:"
