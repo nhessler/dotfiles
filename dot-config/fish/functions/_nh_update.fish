@@ -46,12 +46,36 @@ function _nh_update_emacs
     echo "=== Emacs ==="
     if command -q emacs
         echo "  Refreshing package index..."
+        # Upgrades run alphabetically in one Emacs, so a package can compile
+        # against the old version of one it depends on (forge before
+        # magit), leaving it without .elc files. The names come back tagged
+        # UPGRADED: and get recompiled below in a fresh Emacs, which loads
+        # only the new versions. Only those: recompiling everything also
+        # invalidates every untouched package's native code, and the next
+        # restart floods with native-compiler warnings.
+        set -l upgraded
         emacs --batch \
             -l ~/.config/emacs/lisp/nh-package-archives.el \
             --eval '(package-initialize)' \
             --eval '(package-refresh-contents)' \
-            --eval '(package-upgrade-all)' \
-            2>&1 | grep -v "^Contacting\|^Package\|^Done\|^Importing\|^\$"
+            --eval '(let ((names (package--upgradeable-packages))) (package-upgrade-all) (dolist (name names) (message "UPGRADED:%s" name)))' \
+            2>&1 | while read -l line
+            if string match -q 'UPGRADED:*' -- $line
+                set -a upgraded (string replace UPGRADED: '' -- $line)
+            else if not string match -qr '^(Contacting|Package|Done|Importing|$)' -- $line
+                echo $line
+            end
+        end
+
+        if test (count $upgraded) -gt 0
+            echo "  Recompiling "(count $upgraded)" upgraded packages in a fresh Emacs..."
+            emacs --batch \
+                -l ~/.config/emacs/lisp/nh-package-archives.el \
+                --eval '(package-initialize)' \
+                --eval "(dolist (name '($upgraded)) (package-recompile (cadr (assq name package-alist))))" \
+                2>&1 | grep "Error"
+            echo "  Done"
+        end
         _nh_set_last_upgraded emacs
     else
         echo "  emacs not installed, skipping"
