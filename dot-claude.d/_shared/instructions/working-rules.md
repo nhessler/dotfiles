@@ -34,6 +34,19 @@ whatever persona the account uses.
   server restarts), not once per session.
 - If no multiplexer is available, say so and ask.
 
+## Share the browser politely
+
+Several sessions, on both accounts, can drive Chrome through chrome-devtools
+at once. Its servers run with `--isolated`, so each gets its own browser and
+none should block another.
+
+- When you finish testing in the browser, close the pages you opened.
+- Never kill or close another session's browser.
+- If the browser is ever locked anyway ("The browser is already running"),
+  find the owner with `ps`: Chrome's parent is chrome-devtools-mcp, and its
+  parent is the `claude` session. Ask that agent to let it go with
+  `tuios ask-agent` (see the tuios skill), and tell Nathan.
+
 ## Say clearly what you're testing
 
 - Describe results in terms of the thing under test. If a second tool is

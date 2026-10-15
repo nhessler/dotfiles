@@ -238,6 +238,12 @@ Don't close windows he may still want — ask first. To close one you opened:
   mode; quit is on shift+Q in his config). Ending a session deletes its
   saved state. Detaching is safe. Lowercase `leader q` is the pane labels
   (`display_panes`): a big number on each pane, type it to focus.
+- **To reach an agent on the other account, use tuios.** `ListAgents` and
+  `SendMessage` only see sessions on your own account (nh or ll);
+  `tuios ask-agent -s <session> -w <window> "..."` reaches any agent pane.
+  Leave out `--from` when the target is in another session: it's looked up
+  in the target's session, so `--from "$TUIOS_PANE_ID"` fails with "no
+  window found matching ..." (reported by another agent, 2026-10-15).
 - The rail labels agents in *other* sessions as `<session> <workspace>`, not by
   window name. That's tuios's rendering, not a naming failure.
 - Config lives in `dot-config/tuios/` in the dotfiles repo (via
