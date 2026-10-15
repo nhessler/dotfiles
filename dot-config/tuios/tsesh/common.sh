@@ -151,15 +151,17 @@ picker_colors='fg:8,fg+:15:bold,bg+:#3e3d32,hl:6,hl+:6:bold,query:15,prompt:6,po
 # if cancelled. The cursor starts below the ▶ row, if there is one.
 # --sync + start (not load): keys pressed before the list is up (arrows
 # included) are applied after the cursor is placed, instead of the cursor
-# placement undoing them.
+# placement undoing them. fzf keeps the cursor's row as the query changes,
+# so typing would leave it on the second match, not the best one: change
+# sends it back to the first.
 pick_fzf() {
   local rows start=1 pick
   rows=$(cat)
   case ${rows%%$'\n'*} in *▶*) start=2 ;; esac
   pick=$(printf '%s\n' "$rows" |
     fzf --ansi --reverse --no-sort --delimiter=$'\t' --with-nth=1 \
-        --prompt='session> ' --sync --bind="start:pos($start)" --header="$picker_header" \
-        --color="$picker_colors"
+        --prompt='session> ' --sync --bind="start:pos($start)" --bind=change:first \
+        --header="$picker_header" --color="$picker_colors"
   ) || return 1
   printf '%s\n' "${pick#*$'\t'}"
 }
