@@ -62,6 +62,18 @@ git checkout main
 git merge --no-ff <feature-branch> -m "<merge-commit-message>"
 ```
 
+### Step 6: Delete the merged branch
+
+```bash
+git branch -d <feature-branch>
+```
+
+Use `-d`, never `-D`: git refuses to delete a branch that isn't fully merged.
+The merge commit keeps the history, and you can branch from it again if
+needed. This is the local branch only: deleting a pushed copy on origin
+(`git push origin --delete <feature-branch>`) is an outward-facing action,
+so ask first. Pushing main stays with Nathan.
+
 ## Merge Commit Message Format
 
 The merge commit should be high-level and explain what the branch accomplishes:
@@ -77,8 +89,15 @@ Key additions:
 - Bullet point 3
 ```
 
+`git merge -F -` does **not** read the message from stdin (unlike
+`git commit -F -`): it fails with "could not read file '-'". Use `-m`, or
+write the message to a file in the project's `.claude/tmp/` and pass that.
+
 ## Key Principles
 
+- **The merge commit subject names the branch exactly:**
+  `Merge branch '<branch-name>'`. Never paraphrase or drop it, even with a
+  custom message via `-m` or `-F`.
 - Always use `--no-ff` to preserve branch history
 - Rebase feature branches to keep history clean
 - The merge commit message should provide context for the overall feature
