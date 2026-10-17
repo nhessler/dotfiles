@@ -5,7 +5,7 @@
 #
 #   nh caddy add [project] [--domain D] [--port P] [--static] [--force]
 #   nh caddy remove [project] [--purge]
-#   nh caddy list [--paths]
+#   nh caddy list [project] [--verbose]
 #   nh caddy reload
 #
 # The master Caddyfile defaults to ~/Projects/nhessler/dotfiles/caddy/Caddyfile
@@ -28,7 +28,8 @@ function _nh_caddy_help
     echo "  add [project]       Link a project's Caddyfile.local into the master"
     echo "                      (generates one from a template if absent)"
     echo "  remove [project]    Remove import from master (use --purge to also delete the file)"
-    echo "  list                List projects currently imported into the master Caddyfile"
+    echo "  list [project]      Sites and the ports they use, grouped by project"
+    echo "                      ('caddy' = sites in the master Caddyfile itself)"
     echo "  reload              Gracefully reload the running Caddy server"
     echo "  help                Show this help message"
     echo ""
@@ -42,7 +43,8 @@ function _nh_caddy_help
     echo "  --purge             Also delete the project's Caddyfile.local"
     echo ""
     echo "Options for 'list':"
-    echo "  --paths             Include the Caddyfile.local path for each entry"
+    echo "  --verbose, -v       Also show each project's Caddyfile path, and each site's"
+    echo "                      routes (paths, @matchers) with their ports"
     echo ""
     echo "Master Caddyfile: "(_nh_caddy_master)
     echo "Override with NH_CADDY_FILE environment variable."
@@ -329,19 +331,86 @@ function _nh_caddy_remove
     echo "Next: run: nh caddy reload"
 end
 
+# The Caddyfile.local paths imported by the master. Imports look like
+# `import "/abs/path/Caddyfile.local"` (canonical, quoted) or
+# `import /abs/path/Caddyfile.local` (legacy/hand-written).
+function _nh_caddy_imports -a master
+    grep -E '^import ("[^"]+/Caddyfile\.local"|[^[:space:]]+/Caddyfile\.local)$' $master 2>/dev/null | string replace -r '^import ' '' | string trim -c '"'
+end
+
+# What each site in one Caddyfile serves, as
+# seq<TAB>block<TAB>site<TAB>route<TAB>target lines, in file order (seq).
+# target is a port (from reverse_proxy, or a `to` line inside one), "file"
+# (file_server), or "-" for a site with neither. route is the innermost
+# handle/handle_path it sits in: its path or @matcher, "/" for a bare
+# `handle {`, empty for none. block identifies the site block, so sites
+# sharing one (`a.test, b.test {`) aren't a port clash. Only top-level site
+# blocks count: snippets `(name) {` and the global options block `{` are
+# skipped. Depth is counted per line after dropping comments, so
+# placeholders like {path} (always balanced) don't matter.
+function _nh_caddy_site_targets -a file
+    awk -v file="$file" '
+        function emit(t,   i) {
+            for (i = 1; i <= nsites; i++) print ++seq "\t" file ":" block "\t" sites[i] "\t" route[hdepth] "\t" t
+            served = 1
+        }
+        { line = $0; sub(/#.*/, "", line) }
+        depth == 0 && line ~ /^[^[:space:]({].*\{[[:space:]]*$/ && line !~ /^import[[:space:]]/ {
+            head = line; sub(/[[:space:]]*\{[[:space:]]*$/, "", head)
+            n = split(head, names, /[[:space:]]*,[[:space:]]*|[[:space:]]+/)
+            nsites = 0; for (i = 1; i <= n; i++) if (names[i] != "") sites[++nsites] = names[i]
+            block = FNR; served = 0; hdepth = 0; route[0] = ""
+        }
+        depth >= 1 && nsites > 0 {
+            if (line ~ /^[[:space:]]*(handle|handle_path)([[:space:]]+[^[:space:]{]+)?[[:space:]]*\{[[:space:]]*$/) {
+                arg = line; sub(/^[[:space:]]*(handle|handle_path)[[:space:]]*/, "", arg); sub(/[[:space:]]*\{[[:space:]]*$/, "", arg)
+                route[++hdepth] = (arg == "" ? "/" : arg); at[hdepth] = depth + 1
+                # A marker row (no target), so routes list in the order they open.
+                for (i = 1; i <= nsites; i++) print ++seq "\t" file ":" block "\t" sites[i] "\t" route[hdepth] "\t"
+            }
+            if (line ~ /(^|[[:space:]])(reverse_proxy|to)[[:space:]]/) {
+                s = line; sub(/^[[:space:]]*(reverse_proxy|to)[[:space:]]+/, "", s)
+                while (match(s, /:[0-9]+/)) { emit(substr(s, RSTART + 1, RLENGTH - 1)); s = substr(s, RSTART + RLENGTH) }
+            }
+            if (line ~ /(^|[[:space:]])file_server([[:space:]]|$)/) emit("file")
+        }
+        {
+            depth += gsub(/\{/, "{", line) - gsub(/\}/, "}", line)
+            while (hdepth > 0 && depth < at[hdepth]) hdepth--
+            if (depth == 0 && nsites > 0) { if (!served) emit("-"); nsites = 0 }
+        }
+    ' $file
+end
+
+# Sites grouped by where they're defined: one header per imported project
+# (alphabetical), then "caddy" for sites written into the master itself.
+# Each site shows every port it sends to and "file" if it serves files; a
+# port used by another site block gets a warning. --verbose adds each
+# project's Caddyfile path and the routes under each site (paths and
+# @matchers), each with its own ports.
 function _nh_caddy_list
     set -l show_paths 0
+    set -l verbose 0
+    set -l only ""
 
     for arg in $argv
         switch $arg
             case --help -h
                 _nh_caddy_help
                 return 0
-            case --paths
+            case --verbose -v
+                set verbose 1
                 set show_paths 1
             case '-*'
                 echo "nh caddy list: unknown option '$arg'" >&2
                 return 1
+            case '*'
+                if test -n "$only"
+                    echo "nh caddy list: too many arguments" >&2
+                    return 1
+                end
+                # org/name works too: groups are named by the project folder.
+                set only (basename -- $arg)
         end
     end
 
@@ -351,43 +420,111 @@ function _nh_caddy_list
         return 1
     end
 
-    # Imports look like: `import "/abs/path/Caddyfile.local"` (canonical,
-    # quoted) or `import /abs/path/Caddyfile.local` (legacy/hand-written).
-    set -l imports (grep -E '^import ("[^"]+/Caddyfile\.local"|[^[:space:]]+/Caddyfile\.local)$' $master 2>/dev/null | string replace -r '^import ' '' | string trim -c '"')
+    # Rows: sortkey<TAB>group<TAB>path<TAB>seq<TAB>block<TAB>site<TAB>route<TAB>target.
+    # The sort key puts the projects first (1) and caddy last (2). A missing
+    # import gets block MISSING so it still shows, under its project.
+    set -l rows
+    set -l groups caddy
+    if test -z "$only"; or test (string lower -- $only) = caddy
+        set rows (_nh_caddy_site_targets $master | string replace -r '^' "2caddy\tcaddy\t$master\t")
+    end
+    for import in (_nh_caddy_imports $master)
+        set -l group (basename (dirname $import))
+        set -a groups $group
+        if test -n "$only"; and test (string lower -- $only) != (string lower -- $group)
+            continue
+        end
+        if test -f $import
+            set -a rows (_nh_caddy_site_targets $import | string replace -r '^' "1$group\t$group\t$import\t")
+        else
+            set -a rows (printf '1%s\t%s\t%s\t0\tMISSING\t(missing file)\t\t' $group $group $import)
+        end
+    end
 
-    if test (count $imports) -eq 0
-        echo "No projects imported in $master"
+    if test (count $rows) -eq 0
+        if test -n "$only"
+            echo "nh caddy list: no project '$only' in $master" >&2
+            echo "Projects: "(string join ', ' (printf '%s\n' $groups | sort -fu)) >&2
+            return 1
+        end
+        echo "No sites in $master"
         return 0
     end
 
-    for import in $imports
-        set -l project_name (basename (dirname $import))
-
-        if not test -f $import
-            echo "$project_name: (missing) — $import"
-            continue
-        end
-
-        # Site-block opener: starts with non-whitespace non-comment, ends with `{`.
-        set -l domains
-        for line in (grep -E '^[^[:space:]#].*\{[[:space:]]*$' $import)
-            set -l head (string replace -r '\s*\{\s*$' '' -- $line | string trim)
-            for d in (string split ',' -- $head)
-                set -a domains (string trim $d)
+    # Clashes count every site, not just the filtered ones.
+    set -l all_ports (begin
+            _nh_caddy_site_targets $master
+            for f in (_nh_caddy_imports $master)
+                test -f $f; and _nh_caddy_site_targets $f
             end
-        end
+        end | awk -F '\t' '$5 ~ /^[0-9]+$/ { print $5 "\t" $2 "\t" $3 }')
 
-        set -l info "(no domains)"
-        if test (count $domains) -gt 0
-            set info (string join ', ' $domains)
-        end
+    begin
+        printf 'PORT\t%s\n' $all_ports
+        printf 'ROW\t%s\n' $rows | sort -t \t -f -k2,2 -k7,7 -k5,5n
+    end | awk -F '\t' -v show_paths=$show_paths -v verbose=$verbose '
+        # Which site blocks use each port, and a site name for each block.
+        $1 == "PORT" {
+            if (!(($2, $3) in seen)) { seen[$2, $3] = 1; users[$2] = users[$2] "\t" $3 }
+            if (!(($2, $3, $4) in named)) { named[$2, $3, $4] = 1; owner[$2, $3] = owner[$2, $3] (owner[$2, $3] == "" ? "" : ", ") $4 }
+            next
+        }
+        {
+            n++; group[n] = $3; path[n] = $4; blk[n] = $6; site[n] = $7; route[n] = $8; tgt[n] = $9
+            w = 2 + length($7); if (w > width) width = w
+            if (verbose && $8 != "") { w = 4 + length($8); if (w > width) width = w }
+        }
+        # " (⚠ also x.test)" when another site block sends to the same port.
+        function clash(p, b,   u, i, others) {
+            split(users[p], u, "\t"); others = ""
+            for (i in u) if (u[i] != "" && u[i] != b) others = others (others == "" ? "" : ", ") owner[p, u[i]]
+            return others == "" ? "" : " (⚠ also " others ")"
+        }
+        # The targets of rows k..last (those with route r, or all if r is
+        # the ALL marker): ports in numeric order, then "file"; "-" if none.
+        function targets(k, last, r,   i, j, t, m, list, f, out, had) {
+            m = 0; f = 0
+            for (i = k; i <= last; i++) {
+                if (r != "\001ALL" && route[i] != r) continue
+                t = tgt[i]
+                if (t == "file") f = 1
+                else if (t ~ /^[0-9]+$/ && !(t in had)) { had[t] = 1; list[++m] = t }
+            }
+            for (i = 2; i <= m; i++) { t = list[i]; for (j = i - 1; j >= 1 && list[j] + 0 > t + 0; j--) list[j + 1] = list[j]; list[j + 1] = t }
+            out = ""
+            for (i = 1; i <= m; i++) out = out (out == "" ? "" : ", ") list[i] clash(list[i], blk[k])
+            if (f) out = out (out == "" ? "" : ", ") "file"
+            return out
+        }
+        function row(indent, label, value) {
+            if (value == "") { print indent label; return }
+            printf "%s%-" (width - length(indent)) "s   %s\n", indent, label, value
+        }
+        END {
+            for (k = 1; k <= n; k = last + 1) {
+                last = k
+                while (last < n && group[last + 1] == group[k] && site[last + 1] == site[k]) last++
+                if (group[k] != prev) {
+                    if (prev != "") print ""
+                    print (show_paths ? group[k] "  →  " path[k] : group[k])
+                    prev = group[k]
+                }
+                if (blk[k] == "MISSING") { print "  (missing file)"; continue }
 
-        if test $show_paths -eq 1
-            echo "$project_name: $info  →  $import"
-        else
-            echo "$project_name: $info"
-        end
-    end
+                # Routes in file order, if verbose and the site has any.
+                nr = 0; delete listed
+                if (verbose) for (i = k; i <= last; i++) if (route[i] != "" && !(route[i] in listed)) { listed[route[i]] = 1; routes[++nr] = route[i] }
+
+                if (nr == 0) {
+                    v = targets(k, last, "\001ALL")
+                    row("  ", site[k], v == "" ? "-" : v)
+                } else {
+                    # Targets outside any handle stay on the site line.
+                    row("  ", site[k], targets(k, last, ""))
+                    for (i = 1; i <= nr; i++) row("    ", routes[i], targets(k, last, routes[i]))
+                }
+            }
+        }'
 end
 
 function _nh_caddy_reload

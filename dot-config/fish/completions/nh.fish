@@ -89,7 +89,7 @@ complete -c nh -n "__fish_seen_subcommand_from claude; and __fish_seen_subcomman
 set -l caddy_subs new add remove rm list ls reload help
 complete -c nh -n "__fish_seen_subcommand_from caddy; and not __fish_seen_subcommand_from $caddy_subs" -a add -d "Link a project's Caddyfile.local into the master (generates one if absent)"
 complete -c nh -n "__fish_seen_subcommand_from caddy; and not __fish_seen_subcommand_from $caddy_subs" -a remove -d "Remove import from master (use --purge to also delete file)"
-complete -c nh -n "__fish_seen_subcommand_from caddy; and not __fish_seen_subcommand_from $caddy_subs" -a list -d "List projects currently imported into the master Caddyfile"
+complete -c nh -n "__fish_seen_subcommand_from caddy; and not __fish_seen_subcommand_from $caddy_subs" -a list -d "Sites and their ports, grouped by project"
 complete -c nh -n "__fish_seen_subcommand_from caddy; and not __fish_seen_subcommand_from $caddy_subs" -a reload -d "Gracefully reload the running Caddy server"
 complete -c nh -n "__fish_seen_subcommand_from caddy; and not __fish_seen_subcommand_from $caddy_subs" -a help -d "Show caddy command help"
 
@@ -100,7 +100,8 @@ complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand
 complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from add new" -l static -d "Generate a file_server template"
 complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from add new" -l force -d "Regenerate Caddyfile.local even if it exists"
 complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from remove rm" -l purge -d "Also delete the Caddyfile.local"
-complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from list ls" -l paths -d "Include the Caddyfile.local path"
+complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from list ls" -s v -l verbose -d "Also show Caddyfile paths, and routes with their ports"
+complete -c nh -n "__fish_seen_subcommand_from caddy; and __fish_seen_subcommand_from list ls" -a "(string match -rg '^import \"?.*/([^/]+)/Caddyfile\.local\"?\$' < (nh caddy help | string match -rg '^Master Caddyfile: (.*)') 2>/dev/null; echo caddy)" -d "project"
 
 # rig sub-subcommands
 set -l rig_subs setup defaults fonts help

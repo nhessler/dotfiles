@@ -15,7 +15,7 @@ blocks; the master file is just a thin index of imports.
 ```
 nh caddy add [project] [--domain D] [--port P] [--static] [--force]
 nh caddy remove [project] [--purge]
-nh caddy list [--paths]
+nh caddy list [project] [--verbose]
 nh caddy reload
 ```
 
@@ -102,23 +102,57 @@ just trust the master file path.
 
 ## `nh caddy list` Output
 
-Greps the master Caddyfile for `import` lines targeting a
-`Caddyfile.local` — quoted (canonical) or unquoted (hand-written) — then
-for each opens the file and extracts top-level site-block openers (lines
-that start with a non-comment non-whitespace char and end with `{`). Splits
-comma-separated domains.
-
-Output format:
 ```
-<project-name>: <domain1>, <domain2>, ...
+nh caddy list [project] [--verbose|-v]
 ```
 
-With `--paths`:
+Lists every site in the Caddy config with the ports it sends traffic to —
+the imported `Caddyfile.local` files **and** the legacy site blocks written
+straight into the master Caddyfile — so a new project can pick a port no
+site uses. (2026-10-17: it used to show only imported projects' domains.)
+
+Grouped by where each site is defined: one group per imported project
+(named by its folder), alphabetical, then `caddy` last for the master's own
+sites. Sites are alphabetical within a group. Each site line lists its
+ports in numeric order, then `file` if it serves files (`file_server`), or
+`-` for neither. One aligned column across the whole listing:
+
 ```
-<project-name>: <domains>  →  /full/path/Caddyfile.local
+convivial-confs
+  build.exmexconf.test   file
+  exmexconf.test         3211, 3213, file
+
+caddy
+  vane.test              3000
 ```
 
-Missing imported files (broken imports) are shown as `(missing)`.
+- `[project]` filters to one group (`caddy` for the master's sites;
+  `org/name` works, matched by folder name). An unknown name errors and
+  lists the groups.
+- `--verbose` adds each group's Caddyfile path to its header (it absorbed
+  the old `--paths`, 2026-10-17) and each site's routes beneath it — every `handle` /
+  `handle_path`, by path or `@matcher` (a bare `handle {` shows as `/`) —
+  each with its own ports, in the order they open in the file. Ports
+  outside any handle stay on the site line. Which route wins is a
+  per-project concern (the project has its file), so the default view
+  leaves routes out.
+- A port that another site block also uses gets `(⚠ also <sites>)`, across
+  all groups even when filtered. Domains sharing one block
+  (`a.test, b.test {`) aren't a clash.
+- A broken import shows `(missing file)` under its project.
+
+Parsing (`_nh_caddy_site_targets`, awk): top-level site blocks only —
+the global options block `{` and snippets `(name) {` are skipped; comments
+are dropped before brace counting, and placeholders like `{path}` are
+balanced on their line so they don't move the depth. Ports come from
+`reverse_proxy` lines and `to` lines inside a `reverse_proxy { }` block
+(every `:NNNN` on the line). Only the config is read — nothing checks what
+is listening right now.
+
+On hold (2026-10-17, his call): port claims per project
+(`nh caddy claim/release`, state in `~/.local/state/nh/`), reserved
+framework ports, and a way to ask for or check a free port. Don't build
+until he picks them up again.
 
 ## `nh caddy add`
 
@@ -204,7 +238,7 @@ nh caddy reload
 ### Listing what's currently wired up
 ```
 nh caddy list
-nh caddy list --paths   # include filesystem paths
+nh caddy list -v convivial-confs   # one project, with its path and routes
 ```
 
 ### Tearing down a project
