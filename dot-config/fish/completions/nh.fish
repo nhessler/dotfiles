@@ -1,14 +1,14 @@
 # Completions for nh command
 complete -c nh -f
 
-set -l top_cmds deps rig setup outdated update sync add-keys claude caddy projects open secrets wave help
+set -l top_cmds deps rig setup outdated update sync ssh claude caddy projects open secrets wave help
 
 # Top-level subcommands
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a rig -d "Configure this machine: setup, defaults, fonts"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a deps -d "Dependencies: outdated, update, track"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a outdated -d "(alias) nh deps outdated"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a update -d "(alias) nh deps update"
-complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a add-keys -d "Add SSH keys to agent using keychain"
+complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a ssh -d "SSH keys and hosts: load"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a claude -d "Open Claude Code in a named tab"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a caddy -d "Manage per-project Caddyfile.local imports"
 complete -c nh -n "not __fish_seen_subcommand_from $top_cmds" -a projects -d "Projects (~/Projects plus registered externals): list, open"
@@ -120,3 +120,9 @@ complete -c nh -n "__fish_seen_subcommand_from projects; and not __fish_seen_sub
 complete -c nh -n "__fish_seen_subcommand_from projects; and not __fish_seen_subcommand_from open" -l paths -d "Include full filesystem paths"
 # open (nh projects open, and its alias nh open): project names
 complete -c nh -n "__fish_seen_subcommand_from open" -a "(nh projects)" -d "project"
+
+# ssh sub-subcommands
+set -l ssh_subs load help
+complete -c nh -n "__fish_seen_subcommand_from ssh; and not __fish_seen_subcommand_from $ssh_subs" -a load -d "Load ~/.ssh's private keys into the agent (keychain)"
+complete -c nh -n "__fish_seen_subcommand_from ssh; and not __fish_seen_subcommand_from $ssh_subs" -a help -d "Show ssh command help"
+complete -c nh -n "__fish_seen_subcommand_from ssh; and __fish_seen_subcommand_from load" -l dry-run -d "Show which keys would be loaded"

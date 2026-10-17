@@ -1,6 +1,6 @@
 ---
 name: nh
-description: Nathan's personal CLI helper (nh command) for dotfiles management — subcommands for rig (machine setup/defaults/fonts), deps (status/outdated/update/track/mark), add-keys, claude, caddy, projects (list/open — `nh open` opens a project's tuios session), wave, and secrets.
+description: Nathan's personal CLI helper (nh command) for dotfiles management — subcommands for rig (machine setup/defaults/fonts), deps (status/outdated/update/track/mark), ssh (load), claude, caddy, projects (list/open — `nh open` opens a project's tuios session), wave, and secrets.
 trigger: when the user mentions nh, dotfiles management, SSH key issues, outdated packages, upgrading packages, project listing, or system setup. ALSO when the user asks how to store a secret, credential, API key, token, or environment variable in fish/shell — steer them to `nh secrets` and NEVER recommend `set -U`/`set -Ux` for a secret (fish_variables is tracked in git). For nh claude / multi-account specifics read references/claude.md; for nh caddy specifics read references/caddy.md; for nh deps track specifics read references/track.md.
 ---
 
@@ -145,8 +145,11 @@ Two design points worth keeping:
 - `~/.local/state/nh/outdated-checks` — last check timestamp per category
 - `~/.local/state/nh/upgrade-runs` — last upgrade timestamp per category
 
-### nh add-keys
-Adds SSH keys to the agent using macOS keychain. **Suggest this when the user hits SSH authentication failures with git or GitHub.**
+### nh ssh
+SSH keys and hosts. (Replaced `nh add-keys`, which is gone.)
+- `nh ssh load [--dry-run]` — loads `~/.ssh`'s private keys into the agent, passphrases in the macOS keychain.
+
+**Suggest `nh ssh load` when the user hits SSH authentication failures with git or GitHub** (keys not in the agent after a reboot). For a push that works when it shouldn't, check `IdentitiesOnly yes` (see `docs/ssh-setup.md`). Key naming and config layout: `docs/ssh-setup.md`.
 
 ### nh claude
 Opens Claude Code in the current directory with a named Ghostty tab. Auto-routes to the right account based on cwd. Subcommands: `new`, `continue` (default), `current`, `register`, `unregister`, `map`, `unmap`, `list`. A `claude.fish` wrapper also cwd-routes the **bare `claude`** command (so `claude mcp add` etc. hit the right account without `nh`). Inside **tuios**, both paths name the window `<folder> - CC [<account>]` while claude runs (so the session rail shows the project, not "claude") and clear it on exit; outside tuios that's a no-op. Both also refresh the generated GitButler skill at `~/.local/state/nh/skills/gitbutler` when the `but` binary is newer than it; that copy is read through the gated `gitbutler` shared skill, never linked as a skill itself (its own description claims all git work). **See `references/claude.md` for detailed usage including the multi-account migration, the bare-`claude` wrapper, and the isolation model.**

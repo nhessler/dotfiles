@@ -35,8 +35,8 @@ function nh -d "Nathan Hessler's personal CLI helper"
             # reinstall list, not a mirror, so "sync" was the wrong word.
             echo "nh: 'sync' is now 'nh deps track'." >&2
             _nh_sync $args
-        case add-keys
-            _nh_add_keys $args
+        case ssh
+            _nh_ssh $args
         case claude
             _nh_claude $args
         case caddy
@@ -69,7 +69,7 @@ function _nh_help
     echo "Commands:"
     echo "  rig         Configure this machine: setup, defaults, fonts"
     echo "  deps        Dependencies: outdated, update, track"
-    echo "  add-keys    Add SSH keys to agent using keychain"
+    echo "  ssh         SSH keys and hosts: load"
     echo "  claude      Open Claude Code in a named tab"
     echo "  caddy       Manage per-project Caddyfile.local imports"
     echo "  projects    Projects (~/Projects plus registered externals): list, open"
