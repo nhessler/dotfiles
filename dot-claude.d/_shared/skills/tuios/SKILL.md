@@ -253,8 +253,9 @@ Don't close windows he may still want — ask first. To close one you opened:
   or not you pass `--from`. Instead, run
   `tuios list-agents --select 'session:<glob> name:<glob>'`, check it lists
   just the one pane, then send with the same `--select` plus the
-  `--confirm` token it printed (reported by the conf_caddy agent,
-  2026-10-29). `tuios --skill fleet` has the selector terms.
+  `--confirm` token it printed (`send-agent-message` verified 2026-10-29).
+  A selector send can't take `--reply-to`, so a reply sent that way starts
+  a new thread. `tuios --skill fleet` has the selector terms.
 - The rail labels agents in *other* sessions as `<session> <workspace>`, not by
   window name. That's tuios's rendering, not a naming failure.
 - Config lives in `dot-config/tuios/` in the dotfiles repo (via
