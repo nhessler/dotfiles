@@ -17,6 +17,12 @@ whatever persona the account uses.
 
 ## Stay inside the project
 
+- Reading counts too. Ask Nathan before looking at other repos or anything
+  else outside the project, however you'd reach it (`../` paths, `git -C`,
+  the Read tool). Your memory directory and files a skill points you to are
+  fine.
+- Before asking Nathan a question, check the listed skills; one may already
+  answer it.
 - Scratch files, test scripts and throwaway test state go in `.claude/tmp/`
   inside the current project, never in `/tmp` or a session scratchpad.
 - Before first use in a repo, create it and add `.claude/tmp/` to that repo's
@@ -53,6 +59,14 @@ none should block another.
   only the harness (e.g. a throwaway tmux acting as the keyboard for a tuios
   test), say so once, labeled as the harness, then stop narrating it.
 - Read live state from the thing being discussed, not a lookalike source.
+
+## Git identity
+
+- There's no global git identity, on purpose. Each repo gets its author
+  from `git secure -n NAME -e EMAIL -k KEY` (SSH-signed) or `git sign EMAIL`
+  (unsigned, despite the name). Never set these by hand or copy them from
+  another repo.
+- If a commit fails for a missing author, ask Nathan which to run.
 
 ## Shell scripts on macOS
 
