@@ -1,7 +1,7 @@
 ---
 name: tuios
 description: Working inside Nathan's tuios terminal multiplexer — opening and driving panes, starting servers and other long-running processes where he can see them, reading pane output, reporting agent state. Loads tuios's own version-matched guide from the binary and adds Nathan's conventions and the gotchas found so far.
-trigger: when $TUIOS_ENV is set, when the user mentions tuios, panes, sessions or windows in a multiplexer, OR whenever you are about to start a server, watcher, test runner or any other long-running process. Never run those with background Bash — they go in a tuios window he can see.
+when_to_use: when $TUIOS_ENV is set, when the user mentions tuios, panes, sessions or windows in a multiplexer, OR whenever you are about to start a server, watcher, test runner or any other long-running process. Never run those with background Bash — they go in a tuios window he can see.
 ---
 
 # tuios
@@ -238,12 +238,23 @@ Don't close windows he may still want — ask first. To close one you opened:
   mode; quit is on shift+Q in his config). Ending a session deletes its
   saved state. Detaching is safe. Lowercase `leader q` is the pane labels
   (`display_panes`): a big number on each pane, type it to focus.
+- **A restored pane keeps its scrollback.** After a daemon restart
+  (`kill-server`, then `nh open`), each pane comes back with
+  `TUIOS_RESTORED=1` and a fresh shell, but its old scrollback is still
+  there, despite the guide's "scrollback is empty" (seen on 0.11.0,
+  2026-10-29). Don't read that history as output from this run.
 - **To reach an agent on the other account, use tuios.** `ListAgents` and
-  `SendMessage` only see sessions on your own account (nh or ll);
-  `tuios ask-agent -s <session> -w <window> "..."` reaches any agent pane.
-  Leave out `--from` when the target is in another session: it's looked up
-  in the target's session, so `--from "$TUIOS_PANE_ID"` fails with "no
-  window found matching ..." (reported by another agent, 2026-10-15).
+  `SendMessage` only see sessions on your own account (nh or ll); tuios
+  reaches any agent pane.
+- **In another session, address the agent by selector, not `-s -w`.**
+  `--from` defaults to your own pane (`$TUIOS_PANE_ID`) and is looked up in
+  the *target's* session, so `ask-agent`/`send-agent-message -s <session>
+  -w <window>` fails with "no window found matching <your pane id>" whether
+  or not you pass `--from`. Instead, run
+  `tuios list-agents --select 'session:<glob> name:<glob>'`, check it lists
+  just the one pane, then send with the same `--select` plus the
+  `--confirm` token it printed (reported by the conf_caddy agent,
+  2026-10-29). `tuios --skill fleet` has the selector terms.
 - The rail labels agents in *other* sessions as `<session> <workspace>`, not by
   window name. That's tuios's rendering, not a naming failure.
 - Config lives in `dot-config/tuios/` in the dotfiles repo (via

@@ -1,7 +1,7 @@
 ---
 name: nh
 description: Nathan's personal CLI helper (nh command) for dotfiles management — subcommands for rig (machine setup/defaults/fonts), deps (status/outdated/update/track/mark), ssh (load), claude, caddy, projects (list/open — `nh open` opens a project's tuios session), wave, and secrets.
-trigger: when the user mentions nh, dotfiles management, SSH key issues, outdated packages, upgrading packages, project listing, or system setup. ALSO when the user asks how to store a secret, credential, API key, token, or environment variable in fish/shell — steer them to `nh secrets` and NEVER recommend `set -U`/`set -Ux` for a secret (fish_variables is tracked in git). For nh claude / multi-account specifics read references/claude.md; for nh caddy specifics read references/caddy.md; for nh deps track specifics read references/track.md.
+when_to_use: when the user mentions nh, dotfiles management, SSH key issues, outdated packages, upgrading packages, project listing, or system setup. ALSO when the user asks how to store a secret, credential, API key, token, or environment variable in fish/shell — steer them to `nh secrets` and NEVER recommend `set -U`/`set -Ux` for a secret (fish_variables is tracked in git).
 ---
 
 # nh — Personal CLI Helper

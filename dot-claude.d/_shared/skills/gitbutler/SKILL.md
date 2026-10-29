@@ -1,7 +1,7 @@
 ---
 name: gitbutler
 description: Version control in repos that use GitButler (the `but` CLI) instead of plain git — commits, branches, stacks, pushing, history edits. Only for repos in GitButler mode; most of Nathan's repos use plain git, and there you should ignore this skill entirely.
-trigger: ONLY when the current repo is in GitButler mode (HEAD is on `gitbutler/workspace`), or the user explicitly mentions GitButler or `but`. Check before using: `git symbolic-ref --short HEAD`. If it prints anything other than `gitbutler/workspace`, use plain git and do not load the rest of this skill.
+when_to_use: ONLY when the current repo is in GitButler mode (HEAD is on `gitbutler/workspace`), or the user explicitly mentions GitButler or `but`. Check with `git symbolic-ref --short HEAD` first; if it prints anything other than `gitbutler/workspace`, use plain git and don't load this skill.
 ---
 
 # GitButler (gated)
