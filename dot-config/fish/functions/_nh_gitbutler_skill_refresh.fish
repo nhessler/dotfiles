@@ -10,7 +10,7 @@
 # The copy is deliberately NOT linked in as a skill. Its own description says it
 # replaces git everywhere, which would fire in plain-git repos. Instead the
 # tracked gate skill at dot-claude.d/_shared/skills/gitbutler points here, and
-# only for repos that are in GitButler mode.
+# only for repos that pass its checks for using GitButler.
 #
 # Called on every `claude` / `nh claude` launch; a stat when nothing changed.
 

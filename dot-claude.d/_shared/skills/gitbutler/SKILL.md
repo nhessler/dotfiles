@@ -1,21 +1,26 @@
 ---
 name: gitbutler
-description: Version control in repos that use GitButler (the `but` CLI) instead of plain git — commits, branches, stacks, pushing, history edits. Only for repos in GitButler mode; most of Nathan's repos use plain git, and there you should ignore this skill entirely.
-when_to_use: ONLY when the current repo is in GitButler mode (HEAD is on `gitbutler/workspace`), or the user explicitly mentions GitButler or `but`. Check with `git symbolic-ref --short HEAD` first; if it prints anything other than `gitbutler/workspace`, use plain git and don't load this skill.
+description: Version control in repos that use GitButler (the `but` CLI) instead of plain git — commits, branches, stacks, pushing, history edits. Most of Nathan's repos use plain git, and there you should ignore this skill entirely.
+when_to_use: ONLY when one of these holds, checked in order. (1) `git symbolic-ref --short HEAD` prints `gitbutler/workspace`; (2) the project's CLAUDE.md says the repo uses GitButler; (3) the user mentions GitButler or `but`. Otherwise use plain git and don't load this skill. An ordinary branch in HEAD doesn't rule GitButler out, since it can run in single-branch mode, so check all three.
 ---
 
 # GitButler (gated)
 
 ## First: does this repo use GitButler?
 
-```sh
-git symbolic-ref --short HEAD
-```
+Check these in order and stop at the first yes:
 
-- **`gitbutler/workspace`**: yes. Read on.
-- **Anything else** (`main`, a feature branch, an error): **no. Use plain git
-  and stop here.** Not every repo uses GitButler, and running `but` in a
-  plain-git repo is wrong. The dotfiles repo, for one, is plain git.
+1. **HEAD is `gitbutler/workspace`** (`git symbolic-ref --short HEAD`). Yes,
+   and plain git is off the table: a `git commit` here lands on the workspace
+   commit, and `but` refuses to run until `but teardown`.
+2. **The project's CLAUDE.md says the repo uses GitButler.** Yes.
+3. **The user mentions GitButler or `but`.** Yes.
+
+None of them: **use plain git and stop here.** Since `but` 0.23.0, GitButler
+needs no setup and starts in single-branch mode, where HEAD is an ordinary
+branch, so a normal branch name doesn't tell you either way. That's why it
+takes a say-so, and why running `but` in a plain-git repo is still wrong. The
+dotfiles repo, for one, is plain git.
 
 ## Then: read GitButler's own skill
 
