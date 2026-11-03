@@ -33,6 +33,11 @@ dot-config/emacs/tree-sitter/
 dot-config/emacs/%backup%~
 
 dot-config/cagent/
+# Wrangler's global state: logs, metrics, and after `wrangler login` its OAuth
+# token (config/default.toml).
+dot-config/.wrangler/
+# htop rewrites this when it quits; nothing in it is curated.
+dot-config/htop/htoprc
 
 caddy/Caddyfile
 
@@ -74,8 +79,14 @@ dot-claude/policy-limits.json
 dot-claude.d/*/policy-limits.json
 dot-claude/policy-limits.json.stamp.json
 dot-claude.d/*/policy-limits.json.stamp.json
+dot-claude/policy-limits.json.signature.json
+dot-claude.d/*/policy-limits.json.signature.json
 dot-claude/remote-settings.json
 dot-claude.d/*/remote-settings.json
+dot-claude/remote-settings.json.signature.json
+dot-claude.d/*/remote-settings.json.signature.json
+dot-claude/remote-settings.json.synced-at
+dot-claude.d/*/remote-settings.json.synced-at
 dot-claude/projects/
 dot-claude.d/*/projects/
 dot-claude/session-env/
@@ -88,6 +99,8 @@ dot-claude/skills/synced/
 dot-claude.d/*/skills/synced/
 dot-claude/skills/.trash/
 dot-claude.d/*/skills/.trash/
+dot-claude/state/
+dot-claude.d/*/state/
 dot-claude/stats-cache.json
 dot-claude.d/*/stats-cache.json
 dot-claude/statsig/
