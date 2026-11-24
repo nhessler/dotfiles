@@ -30,8 +30,17 @@ function _nh_update_asdf
     echo "=== ASDF Globals ==="
     if command -q asdf
         for plugin in (asdf plugin list)
-            set -l latest (asdf list $plugin 2>/dev/null | tail -1 | string trim | string replace '*' '')
+            # asdf list sorts by name (4.0.10 before 4.0.2), so version-sort
+            # after stripping the current-version * and before taking the last.
+            set -l versions (asdf list $plugin 2>/dev/null | string trim | string replace '*' '' | sort -V)
+            set -l latest $versions[-1]
             if test -n "$latest"
+                # Prefer elixir's generic build over the same version's -otp-NN
+                # one; it runs on any OTP that version supports.
+                set -l generic (string replace -r -- '-otp-.*$' '' $latest)
+                if contains -- $generic $versions
+                    set latest $generic
+                end
                 echo "  Setting $plugin → $latest"
                 asdf set --home $plugin $latest
             end
