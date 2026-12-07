@@ -172,6 +172,7 @@ desktop_background = ''
 window_chrome_background = ''
 dock_background = ''
 dock_compact = true
+calm = true
 
 [appearance.scrollbar]
 style = 'thin'
