@@ -88,6 +88,23 @@ rex.action{
   end,
 }
 rex.bind(leader .. "g", "scratch_toggle")
+-- Hiding scratch when it loses focus lives in watch.lua (below).
+
+-- Watchers: event handlers only run in a long-lived `rex do` script, so
+-- loading this file (re)starts watch.lua, stopping the one from the last
+-- load first. `rex config check` runs this too; harmless, the new watcher
+-- does the same job. The server runs this with PATH lacking rex, so use the
+-- server's own copy, which Rex keeps at this path.
+do
+  local home   = os.getenv("HOME")
+  local server = home .. "/Library/Application Support/com.superlogical.rex"
+    .. "/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
+  local script = home .. "/.config/rex/watch.lua"
+  local log    = home .. "/Library/Logs/rex-watch.log"
+  rex.exec{ "pkill", "-f", script }
+  rex.exec.start({ "sh", "-c", 'exec "$0" --autostart=false do "$1" --all >>"$2" 2>&1',
+    server, script, log }, { detach = true })
+end
 
 -- Keep last. Rex types a key the sequence doesn't bind into the shell, and
 -- has no catch-all binding, so every other letter, digit and a few common
