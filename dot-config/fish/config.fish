@@ -61,6 +61,14 @@ end
 set -gx PATH $_asdf_shims (string match --invert -- $_asdf_shims $PATH)
 set --erase _asdf_shims
 
+# Rex puts its server's own `rex` first on PATH before this file runs, but the
+# Homebrew prepends above land /opt/homebrew/bin, with a different build of
+# `rex`, in front of it. Move it back to the front so `rex` matches the server.
+# REX_BIN_DIR is only set in Rex terminals.
+if set -q REX_BIN_DIR
+    set -gx PATH $REX_BIN_DIR (string match --invert -- $REX_BIN_DIR $PATH)
+end
+
 # Don't forget to manually link asdf completions
 # $> ln -s ~/.asdf/completions/asdf.fish ~/.config/fish/completions
 
