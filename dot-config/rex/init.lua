@@ -193,6 +193,27 @@ rex.bind(leader .. "shift+m", "layout_promote")
 rex.bind(leader .. "shift+f", "layout_forward")
 rex.bind(leader .. "shift+b", "layout_back")
 
+-- c opens a pane in the focused pane's folder, as tuios's does; it joins the
+-- end of the stack. x closes the focused pane (so does exiting its shell).
+rex.action{
+  name        = "pane_new",
+  title       = "New Pane Here",
+  description = "Opens a pane in the focused pane's folder, at the end of the layout's stack.",
+  category    = "Layout",
+  run         = function(ctx)
+    local spec = { flavor = "com.superlogical.terminal.shell" }
+    local dir = pane_dir(ctx.block_id)
+    if dir then spec.options = { cwd = dir } end
+    local _, err = rex.session.new_split{
+      anchor_id = ctx.block_id, direction = "horizontal", side = "after",
+      layout = { block = spec }, focus = true,
+    }
+    if err then error(err, 0) end
+  end,
+}
+rex.bind(leader .. "c", "pane_new")
+lead("x", "pane.close")
+
 -- Watchers: event handlers only run in a long-lived `rex do` script, so
 -- loading this file (re)starts watch.lua, stopping the one from the last
 -- load first. `rex config check` runs this too; harmless, the new watcher
