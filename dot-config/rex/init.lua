@@ -44,6 +44,51 @@ lead("k", "client.palette.toggle")
 -- you were in before, in any tab or session, like a browser's back button.
 lead("l", "client.navigate.back")
 
+-- Scratch: a floating shell labeled "scratch", one per session, made on
+-- first use in the focused pane's directory. g shows and focuses it, and
+-- hides it (minimized, still running) when it already has focus.
+local function pane_dir(block_id)
+  local r = block_id and rex.block.call("com.superlogical.terminal", "pwd", { block_id = block_id })
+  if not (r and r.pwd) then return nil end
+  -- pwd is a URL such as file://host/Users/nathan/x%20y
+  local path = r.pwd:gsub("^file://[^/]*", "")
+  return (path:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end))
+end
+
+local function find_scratch()
+  local view = rex.session.view{}
+  for _, w in ipairs(view and view.windows or {}) do
+    for _, layer in ipairs(w.layers or {}) do
+      for _, b in ipairs(layer.kind == "floating" and layer.blocks or {}) do
+        if b.label == "scratch" then return layer, b end
+      end
+    end
+  end
+end
+
+rex.action{
+  name        = "scratch_toggle",
+  title       = "Toggle Scratch Shell",
+  description = "Shows the session's floating scratch shell, making it if needed, or hides it.",
+  run         = function(ctx)
+    local layer, block = find_scratch()
+    if not layer then
+      local spec = { flavor = "com.superlogical.terminal.shell", label = "scratch" }
+      local dir = pane_dir(ctx.block_id)
+      if dir then spec.options = { cwd = dir } end
+      local _, err = rex.session.new_layer{
+        bounds = { 0.1, 0.1, 0.8, 0.8 }, layout = { block = spec }, focus = true,
+      }
+      if err then error(err, 0) end
+    elseif layer.state ~= "minimized" and block.block_id == ctx.block_id then
+      rex.session.set_layer_state{ layer_id = layer.layer_id, state = "minimized" }
+    else
+      rex.session.set_layer_state{ layer_id = layer.layer_id, state = "normal", focus = true }
+    end
+  end,
+}
+rex.bind(leader .. "g", "scratch_toggle")
+
 -- Keep last. Rex types a key the sequence doesn't bind into the shell, and
 -- has no catch-all binding, so every other letter, digit and a few common
 -- keys are bound to do nothing.
