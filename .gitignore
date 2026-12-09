@@ -12,6 +12,8 @@ dot-config/hunk/state.json
 # brew trust's lock file, created next to trust.json on every write. trust.json
 # itself is tracked: it's the curated list of taps a new machine should trust.
 dot-config/homebrew/trust.json.lock
+# Timestamp tuios writes on every `tuios config apply`.
+dot-config/tuios/.apply-config
 
 dot-config/emacs/auto-save-list/
 dot-config/emacs/custom.el
