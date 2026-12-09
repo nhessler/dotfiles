@@ -1,0 +1,268 @@
+-- Master-stack layout for Rex windows, as tuios's: one master pane and a
+-- stack of the rest. watch.lua keeps every window in shape (tend); init.lua's
+-- leader m focuses the master (focus_master), and M, F and B reorder it
+-- (reorder).
+--
+--   1 pane                       left alone
+--   2 panes                      master right at 60%
+--   3+, side columns >= 80 cols  master center at 40%, the stack either side
+--   3+, too narrow for that      master right at 60%, the stack on the left
+--
+-- The order is the master, then the stack. In the center shape the left
+-- column holds stack panes 1, 3, 5... and the right 2, 4..., each top to
+-- bottom; on the left the stack runs top to bottom. Rex has no layouts, so
+-- the order is read back from where the panes sit, and a shape is built by
+-- moving every stack pane beside the master.
+
+local M = {}
+
+local RIGHT_MASTER  = 0.6  -- the master's share of the width, stack on the left
+local CENTER_MASTER = 0.4  -- the master's share in the center
+local MIN_SIDE      = 80   -- the narrowest side column (in columns) for center
+local EPS           = 0.01
+
+local term = "com.superlogical.terminal"
+
+local function near(a, b) return math.abs(a - b) < EPS end
+
+-- A layout tree's panes, as { id, rect } with rect = { x, y, w, h } in
+-- fractions of the window.
+local function leaves(node, out)
+  out = out or {}
+  if node and node.block_id then
+    out[#out + 1] = { id = node.block_id, rect = node.rect }
+  elseif node and node.split then
+    leaves(node.split.before, out)
+    leaves(node.split.after, out)
+  end
+  return out
+end
+
+local function tiled_panes(window)
+  for _, layer in ipairs(window.layers or {}) do
+    if layer.kind == "tiled" then return leaves(layer.layout) end
+  end
+  return {}
+end
+
+-- The window's width in columns: each terminal's columns over its share of
+-- the width. Right after panes move, Rex has new shares but old sizes, and
+-- the panes disagree; that's nil (unknown) until the sizes catch up.
+local function window_columns(sid, panes)
+  local lo, hi
+  for _, p in ipairs(panes) do
+    local ok, size = pcall(rex.block.call, term, "size", { session_id = sid, block_id = p.id })
+    if ok and size and size.columns and p.rect[3] > 0 then
+      local c = size.columns / p.rect[3]
+      lo, hi = math.min(lo or c, c), math.max(hi or c, c)
+    end
+  end
+  if lo and hi / lo < 1.05 then return lo end
+end
+
+-- The shape n panes take in a window cols wide.
+local function want_shape(n, cols)
+  if n >= 3 and cols and cols * (1 - CENTER_MASTER) / 2 >= MIN_SIDE then return "center" end
+  return "right"
+end
+
+-- The order of panes that are in a shape, read from where they sit, with
+-- the shape and whether its sizes are right. Nil when they're in neither.
+local function read_shape(panes)
+  if #panes < 2 then return nil end
+  local cols, byx = {}, {}
+  for _, p in ipairs(panes) do
+    local x = math.floor(p.rect[1] * 1000 + 0.5)
+    if not byx[x] then
+      byx[x] = { x = p.rect[1], w = p.rect[3], panes = {} }
+      cols[#cols + 1] = byx[x]
+    end
+    table.insert(byx[x].panes, p)
+  end
+  table.sort(cols, function(a, b) return a.x < b.x end)
+  -- Each column must be one stack of panes, as wide as it, top to bottom.
+  local sized = true
+  for _, c in ipairs(cols) do
+    table.sort(c.panes, function(a, b) return a.rect[2] < b.rect[2] end)
+    local h = 0
+    for _, p in ipairs(c.panes) do
+      if not near(p.rect[3], c.w) then return nil end
+      if not near(p.rect[4], 1 / #c.panes) then sized = false end
+      h = h + p.rect[4]
+    end
+    if not near(h, 1) then return nil end
+  end
+
+  local order
+  if #cols == 2 and #cols[2].panes == 1 then
+    order = { cols[2].panes[1].id }
+    for _, p in ipairs(cols[1].panes) do order[#order + 1] = p.id end
+    return order, "right", sized and near(cols[2].w, RIGHT_MASTER)
+  elseif #cols == 3 and #cols[2].panes == 1 then
+    local l, r = cols[1].panes, cols[3].panes
+    if #l ~= #r and #l ~= #r + 1 then return nil end
+    order = { cols[2].panes[1].id }
+    for i = 1, #l do
+      order[#order + 1] = l[i].id
+      if r[i] then order[#order + 1] = r[i].id end
+    end
+    return order, "center", sized and near(cols[2].w, CENTER_MASTER) and near(cols[1].w, cols[3].w)
+  end
+end
+
+-- Arrange panes in order, as shape: every stack pane is moved beside the
+-- master or the pane above it, which leaves nothing of the old tree.
+local function build(sid, order, shape)
+  local function move(id, anchor, direction, side, ratio)
+    rex.session.move_block{ session_id = sid, block_id = id, anchor_block_id = anchor,
+      direction = direction, side = side, ratio = ratio }
+  end
+  -- ids[1] is in place; stack the rest below it, in equal heights.
+  local function column(ids)
+    for i = 2, #ids do move(ids[i], ids[i - 1], "vertical", "after", 1 / (#ids - i + 2)) end
+  end
+
+  local master = order[1]
+  if shape == "center" then
+    local left, right = {}, {}
+    for i = 2, #order do
+      local side = (i % 2 == 0) and left or right
+      side[#side + 1] = order[i]
+    end
+    local side = (1 - CENTER_MASTER) / 2
+    move(left[1], master, "horizontal", "before", side)
+    move(right[1], master, "horizontal", "after", CENTER_MASTER / (1 - side))
+    column(left)
+    column(right)
+  else
+    local stack = {}
+    for i = 2, #order do stack[#stack + 1] = order[i] end
+    move(stack[1], master, "horizontal", "before", 1 - RIGHT_MASTER)
+    column(stack)
+  end
+end
+
+local function same(a, b)
+  if #a ~= #b then return false end
+  for i = 1, #a do if a[i] ~= b[i] then return false end end
+  return true
+end
+
+-- What watch.lua remembers per window: the order, the set of panes and the
+-- width it last shaped for, and the panes most recently focused.
+local memory = {}
+
+-- The order after panes opened or closed: the master stays (or, if it
+-- closed, the pane focused most recently takes its place), the stack keeps
+-- its order, and new panes join the end of it, oldest first (Rex's block
+-- IDs sort by creation time). With nothing remembered, the oldest pane is
+-- the master: the one that was split.
+local function merge(mem, panes)
+  local here, ids = {}, {}
+  for _, p in ipairs(panes) do here[p.id] = true; ids[#ids + 1] = p.id end
+  table.sort(ids)
+  local prev = mem.order or {}
+  local master = prev[1]
+  if not here[master] then
+    master = nil
+    if #prev > 0 then
+      for _, id in ipairs(mem.focus) do
+        if here[id] then master = id; break end
+      end
+    end
+    master = master or ids[1]
+  end
+  local order, placed = { master }, { [master] = true }
+  for _, id in ipairs(prev) do
+    if here[id] and not placed[id] then order[#order + 1] = id; placed[id] = true end
+  end
+  for _, id in ipairs(ids) do
+    if not placed[id] then order[#order + 1] = id end
+  end
+  return order
+end
+
+-- Keep one window in shape: called by watch.lua whenever the session's view
+-- or a terminal's size changes. It shapes the window when panes opened or
+-- closed, or its width changed, and only if it's out of shape -- so its own
+-- moves don't set it off again, and a border you drag stays put until the
+-- next change. A window with a zoomed pane waits until the zoom is undone.
+function M.tend(sid, window, active)
+  local panes = tiled_panes(window)
+  local mem = memory[window.window_id] or { focus = {} }
+  memory[window.window_id] = mem
+  local ids = {}
+  for _, p in ipairs(panes) do ids[#ids + 1] = p.id end
+  table.sort(ids)
+  local set = table.concat(ids, ",")
+
+  -- Panes moved but none came or went (leader m, F, B): read the new order.
+  -- With nothing remembered, trust what's read only if its sizes are right
+  -- too: a fresh split also reads as a shape, with the new pane as master.
+  local current, shape, sized = read_shape(panes)
+  local trust = mem.set == set or (not mem.order and sized)
+  local order = (current and trust) and current or merge(mem, panes)
+  mem.order = order
+
+  local cols = window_columns(sid, panes)
+  local resized = cols and mem.cols and math.abs(cols - mem.cols) > 2
+  if (mem.set ~= set or resized or not mem.cols) and not window.tiled_zoomed_block_id then
+    cols = cols or mem.cols
+    if #panes >= 2 and cols then
+      local want = want_shape(#panes, cols)
+      if not (current and same(current, order) and shape == want and sized) then
+        build(sid, order, want)
+        if window.focused_block_id and window.window_id == active then
+          rex.session.focus_block{ session_id = sid, block_id = window.focused_block_id }
+        end
+      end
+    end
+    if cols or #panes < 2 then mem.set, mem.cols = set, cols end
+  end
+
+  -- Recently focused panes, newest first, for when the master closes.
+  local f = window.focused_block_id
+  if f and mem.focus[1] ~= f then
+    for i = #mem.focus, 1, -1 do if mem.focus[i] == f then table.remove(mem.focus, i) end end
+    table.insert(mem.focus, 1, f)
+    mem.focus[21] = nil
+  end
+end
+
+-- Leader m: focus the master of the active window (from a floating pane too).
+function M.focus_master()
+  local view = rex.session.view{}
+  for _, w in ipairs(view and view.windows or {}) do
+    if w.window_id == view.active_window_id then
+      local order = read_shape(tiled_panes(w))
+      if order then rex.session.focus_block{ block_id = order[1] } end
+      return
+    end
+  end
+end
+
+-- Leader M (how = "promote"), F (1) and B (-1): move block one place along
+-- the order, or to the front, by swapping it with its neighbours, so the
+-- shape and its sizes stay as they are. "Promote" makes it the master and
+-- the old master the first stack pane.
+function M.reorder(block_id, how)
+  local view = rex.session.view{}
+  for _, w in ipairs(view and view.windows or {}) do
+    local order = read_shape(tiled_panes(w)) or {}
+    for i, id in ipairs(order) do
+      if id == block_id then
+        local stop = (how == "promote") and 1 or i + how
+        if stop < 1 or stop > #order then return end
+        local step = stop < i and -1 or 1
+        for j = i, stop - step, step do
+          rex.session.swap_blocks{ block_id = order[j], other_block_id = order[j + step] }
+          order[j], order[j + step] = order[j + step], order[j]
+        end
+        rex.session.focus_block{ block_id = block_id }
+        return
+      end
+    end
+  end
+end
+
+return M

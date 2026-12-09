@@ -163,6 +163,36 @@ rex.action{
 }
 rex.bind(leader .. "s", "session_pick")
 
+-- Master-stack layout, as in tuios: watch.lua keeps every window in shape
+-- (see layout.lua). m focuses the master. M makes the focused pane the
+-- master, and the old master the first stack pane; F and B move it one place
+-- forward or back along the order -- master, then the stack -- so B from the
+-- first stack spot promotes it, and F demotes the master.
+local layout = require("layout")
+rex.action{
+  name = "layout_focus_master", title = "Focus Master Pane", category = "Layout",
+  description = "Focuses the master pane of the layout.",
+  run  = function() layout.focus_master() end,
+}
+local function reorder(name, title, description, how)
+  rex.action{
+    name = name, title = title, description = description, category = "Layout",
+    run  = function(ctx)
+      if ctx.block_id then layout.reorder(ctx.block_id, how) end
+    end,
+  }
+end
+reorder("layout_promote", "Make Pane the Master",
+  "Moves the focused pane into the master spot; the old master leads the stack.", "promote")
+reorder("layout_forward", "Move Pane Forward",
+  "Moves the focused pane one place later in the layout: master, then the stack.", 1)
+reorder("layout_back", "Move Pane Back",
+  "Moves the focused pane one place earlier in the layout, up to the master spot.", -1)
+rex.bind(leader .. "m", "layout_focus_master")
+rex.bind(leader .. "shift+m", "layout_promote")
+rex.bind(leader .. "shift+f", "layout_forward")
+rex.bind(leader .. "shift+b", "layout_back")
+
 -- Watchers: event handlers only run in a long-lived `rex do` script, so
 -- loading this file (re)starts watch.lua, stopping the one from the last
 -- load first. `rex config check` runs this too; harmless, the new watcher
@@ -176,11 +206,13 @@ do
 end
 
 -- Keep last. Rex types a key the sequence doesn't bind into the shell, and
--- has no catch-all binding, so every other letter, digit and a few common
--- keys are bound to do nothing.
+-- has no catch-all binding, so every other letter and digit, shifted or
+-- not, and a few common keys are bound to do nothing.
 for k in ("abcdefghijklmnopqrstuvwxyz0123456789"):gmatch(".") do
-  if #rex.bindings{ key = leader .. k } == 0 then
-    rex.bind(leader .. k, "leader_do")
+  for _, key in ipairs{ k, "shift+" .. k } do
+    if #rex.bindings{ key = leader .. key } == 0 then
+      rex.bind(leader .. key, "leader_do")
+    end
   end
 end
 for _, k in ipairs{ "space", "enter", "tab", "backspace" } do
