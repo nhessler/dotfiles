@@ -4,6 +4,10 @@
 -- done), work (working), or none. One script, so the picker makes one call
 -- instead of one per session and block.
 
+-- A script's connection can only call into sessions it's attached to (Rex
+-- 1.0); this attaches it to all of them without joining any.
+rex.call("session.attach_all", { event_scope = "session" })
+
 local term = "com.superlogical.terminal"
 local rank = { blocked = 3, error = 3, working = 1, idle = 2, done = 2 }
 local names = { [3] = "need", [2] = "wait", [1] = "work", [0] = "none" }
