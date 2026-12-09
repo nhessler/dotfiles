@@ -1,7 +1,7 @@
 ---
 name: tuios
 description: Working inside Nathan's tuios terminal multiplexer — opening and driving panes, starting servers and other long-running processes where he can see them, reading pane output, reporting agent state. Loads tuios's own version-matched guide from the binary and adds Nathan's conventions and the gotchas found so far.
-when_to_use: when $TUIOS_ENV is set, when the user mentions tuios, panes, sessions or windows in a multiplexer, OR whenever you are about to start a server, watcher, test runner or any other long-running process. Never run those with background Bash — they go in a tuios window he can see.
+when_to_use: ONLY in a tuios pane, that is when $TUIOS_ENV is set (the session-start note says "You run in tuios pane …"), or when the user mentions tuios. There, ALSO whenever you are about to start a server, watcher, test runner or any other long-running process; never run those with background Bash, they go in a tuios window Nathan can see. In a Rex terminal ($REX_BLOCK set, no $TUIOS_ENV) use the rex skill instead. If unsure which you're in, run `fish -c _nh_mux`.
 ---
 
 # tuios
