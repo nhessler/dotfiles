@@ -5,10 +5,11 @@
 #   tsesh <dir>       the project that folder is in
 #   tsesh --pick      the picker
 #
-# Inside tuios it switches the current client in place; outside it attaches.
+# Inside tuios it switches the current client in place, inside Rex it
+# switches the app, and anywhere else it attaches to tuios.
 . "$(dirname "$0")/common.sh"
 
-current=${TUIOS_ENV:+$TUIOS_SESSION}
+current=$(current_session)
 
 if [ "$1" = --pick ]; then
   target=$(choose "$current") || exit 0

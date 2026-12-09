@@ -7,7 +7,7 @@
 #   nh projects list -o|--org <org>    Only that org, printed as <name>
 #   nh projects list --no-org          Only registered projects outside ~/Projects
 #   nh projects list --paths           Include full filesystem paths
-#   nh projects open [project]         Open a project's tuios session
+#   nh projects open [project]         Open a project's session in Rex or tuios
 #                                      (top-level alias: nh open)
 #
 # The bare org positional (`nh projects nhessler`) was retired 2026-08-25 in
@@ -22,7 +22,7 @@ function _nh_projects_help
     echo ""
     echo "Commands:"
     echo "  list                 List projects (the default — bare 'nh projects' runs it)"
-    echo "  open [project]       Open a project's tuios session (alias: nh open)"
+    echo "  open [project]       Open a project's session in Rex or tuios (alias: nh open)"
     echo "  help                 Show this help message"
     echo ""
     echo "Options:"
@@ -186,13 +186,14 @@ function _nh_projects_list
     end | sort
 end
 
-# nh projects open [project] — open a project's tuios session, creating it if
+# nh projects open [project] — open a project's session, creating it if
 # needed. With no project: the one this folder is in, else a picker (most
-# recent session first). Outside tuios it attaches; inside tuios it switches
-# the current window in place (tuios 0.9.0's switch-session).
+# recent session first). Inside Rex it switches the app (Remote Control must
+# be on); inside tuios it switches the current window in place (tuios 0.9.0's
+# switch-session); anywhere else it attaches to tuios.
 #
-# The engine is tsesh (~/.config/tsesh), part of the tuios trial, which
-# also backs leader s (picker) and leader l (last session).
+# The engine is tsesh (~/.config/tsesh), which also backs tuios's
+# leader s (picker) and leader l (last session).
 # Session names: "org › repo" for ~/Projects, the registered name otherwise.
 function _nh_projects_open
     set -l project
@@ -201,7 +202,8 @@ function _nh_projects_open
             case -h --help
                 echo "Usage: nh projects open [project]   (alias: nh open)"
                 echo ""
-                echo "Open a project's tuios session, creating it if needed."
+                echo "Open a project's session, creating it if needed: in Rex"
+                echo "inside Rex, otherwise in tuios."
                 echo "With no project: the one this folder is in, else a picker."
                 echo "Takes the names 'nh projects' prints, or a bare repo name."
                 return 0
@@ -219,7 +221,7 @@ function _nh_projects_open
 
     set -l tsesh ~/.config/tsesh/tsesh
     if not test -x $tsesh
-        echo "nh projects open: tsesh not found at $tsesh (part of the tuios trial)" >&2
+        echo "nh projects open: tsesh not found at $tsesh" >&2
         return 1
     end
 

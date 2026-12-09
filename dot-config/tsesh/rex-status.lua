@@ -1,0 +1,23 @@
+-- tsesh's session_status for Rex, run with `rex do`: every session in
+-- sidebar order as label<TAB>status, where status is the most urgent state
+-- its programs report over OSC 7501 -- need (blocked or error), wait (idle or
+-- done), work (working), or none. One script, so the picker makes one call
+-- instead of one per session and block.
+
+local term = "com.superlogical.terminal"
+local rank = { blocked = 3, error = 3, working = 1, idle = 2, done = 2 }
+local names = { [3] = "need", [2] = "wait", [1] = "work", [0] = "none" }
+
+for _, s in ipairs(rex.call("session.list", {}).sessions or {}) do
+  local worst = 0
+  for _, b in ipairs(rex.call("session.list_blocks", { session_id = s.session_id }).blocks or {}) do
+    if b.flavor and b.flavor:find(term, 1, true) == 1 then
+      local ok, ps = pcall(rex.block.call, term, "program_status", { block_id = b.block_id })
+      for _, r in ipairs(ok and ps and ps.records or {}) do
+        local n = rank[r.state] or 0
+        if n > worst then worst = n end
+      end
+    end
+  end
+  print(s.label .. "\t" .. names[worst])
+end
