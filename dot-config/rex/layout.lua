@@ -1,7 +1,8 @@
 -- Master-stack layout for Rex windows, as tuios's: one master pane and a
 -- stack of the rest. watch.lua keeps every window in shape (tend); init.lua's
 -- leader m focuses the master (focus_master), f and b walk the order
--- (focus_step), and M, F and B reorder it (reorder).
+-- (focus_step), M, F and B reorder it (reorder), and A promotes agents
+-- (promote_agent).
 --
 --   1 pane                       left alone
 --   2 panes                      master right at 60%
@@ -261,10 +262,19 @@ function M.focus_step(step)
   return false
 end
 
--- Leader M (how = "promote"), F (1) and B (-1): move block one place along
--- the order, or to the front, by swapping it with its neighbours, so the
--- shape and its sizes stay as they are. "Promote" makes it the master and
+-- Move order[i] to place stop by swapping it with its neighbours, so the
+-- shape and its sizes stay as they are. Moving to 1 makes it the master and
 -- the old master the first stack pane.
+local function shift(order, i, stop)
+  local step = stop < i and -1 or 1
+  for j = i, stop - step, step do
+    rex.session.swap_blocks{ block_id = order[j], other_block_id = order[j + step] }
+    order[j], order[j + step] = order[j + step], order[j]
+  end
+end
+
+-- Leader M (how = "promote"), F (1) and B (-1): move block to the master
+-- spot, or one place along the order.
 function M.reorder(block_id, how)
   local view = rex.session.view{}
   for _, w in ipairs(view and view.windows or {}) do
@@ -273,14 +283,50 @@ function M.reorder(block_id, how)
       if id == block_id then
         local stop = (how == "promote") and 1 or i + how
         if stop < 1 or stop > #order then return end
-        local step = stop < i and -1 or 1
-        for j = i, stop - step, step do
-          rex.session.swap_blocks{ block_id = order[j], other_block_id = order[j + step] }
-          order[j], order[j + step] = order[j + step], order[j]
-        end
+        shift(order, i, stop)
         rex.session.focus_block{ block_id = block_id }
         return
       end
+    end
+  end
+end
+
+-- An agent's pane: its program reports its status to Rex (OSC 7501), as
+-- Claude does. Shells don't count, should one report too.
+local shells = { fish = true, bash = true, zsh = true, sh = true }
+local function is_agent(block_id)
+  local ok, ps = pcall(rex.block.call, term, "program_status", { block_id = block_id })
+  for _, r in ipairs(ok and ps and ps.records or {}) do
+    local app = r.effective_app or r.app
+    if app and not shells[app] then return true end
+  end
+  return false
+end
+
+-- Leader A: promote an agent's pane, as M does, and focus it. The first
+-- agent opened goes first; with an agent already the master, the next one
+-- (in the order they were opened) takes over, so pressing it again cycles
+-- through them. With one agent, already the master, it just focuses it.
+function M.promote_agent()
+  local view = rex.session.view{}
+  for _, w in ipairs(view and view.windows or {}) do
+    if w.window_id == view.active_window_id then
+      local order = read_shape(tiled_panes(w)) or {}
+      local agents = {}
+      for _, id in ipairs(order) do
+        if is_agent(id) then agents[#agents + 1] = id end
+      end
+      if #agents == 0 then return end
+      table.sort(agents)
+      local pick = agents[1]
+      for i, id in ipairs(agents) do
+        if id == order[1] then pick = agents[i % #agents + 1] end
+      end
+      for i, id in ipairs(order) do
+        if id == pick and i > 1 then shift(order, i, 1) end
+      end
+      rex.session.focus_block{ block_id = pick }
+      return
     end
   end
 end

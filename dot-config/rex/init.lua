@@ -203,6 +203,14 @@ reorder("layout_forward", "Move Pane Forward",
   "Moves the focused pane one place later in the layout: master, then the stack.", 1)
 reorder("layout_back", "Move Pane Back",
   "Moves the focused pane one place earlier in the layout, up to the master spot.", -1)
+-- A promotes an agent's pane (Claude's, say) and focuses it; again, the
+-- next agent.
+rex.action{
+  name = "layout_promote_agent", title = "Make an Agent's Pane the Master", category = "Layout",
+  description = "Promotes the next agent's pane to the master spot and focuses it.",
+  run  = function() layout.promote_agent() end,
+}
+rex.bind(leader .. "shift+a", "layout_promote_agent")
 rex.bind(leader .. "m", "layout_focus_master")
 rex.bind(leader .. "shift+m", "layout_promote")
 rex.bind(leader .. "shift+f", "layout_forward")
