@@ -41,7 +41,7 @@ You are inside tuios when `TUIOS_ENV=1`. `TUIOS_PANE_ID` is your own window, and
   restores minimized window N; `leader m N` does the same from the terminal.
   `leader s` is his session picker (as in tmux + sesh; its `+ new session`
   row always makes a fresh session in `~` named `home`, `home 2`, ...) and `leader l` the
-  last session, both from **tsesh** (`~/.config/tuios/tsesh/`); `leader S`
+  last session, both from **tsesh** (`~/.config/tsesh/`); `leader S`
   is tuios's scrollback browser and `leader [` copy mode. From a pane,
   `nh open <project>` (`nh projects open`) switches his window to that
   project's session, creating it if needed: use that rather than inventing

@@ -191,7 +191,7 @@ end
 # recent session first). Outside tuios it attaches; inside tuios it switches
 # the current window in place (tuios 0.9.0's switch-session).
 #
-# The engine is tsesh (~/.config/tuios/tsesh), part of the tuios trial, which
+# The engine is tsesh (~/.config/tsesh), part of the tuios trial, which
 # also backs leader s (picker) and leader l (last session).
 # Session names: "org › repo" for ~/Projects, the registered name otherwise.
 function _nh_projects_open
@@ -217,7 +217,7 @@ function _nh_projects_open
         end
     end
 
-    set -l tsesh ~/.config/tuios/tsesh/tsesh
+    set -l tsesh ~/.config/tsesh/tsesh
     if not test -x $tsesh
         echo "nh projects open: tsesh not found at $tsesh (part of the tuios trial)" >&2
         return 1
