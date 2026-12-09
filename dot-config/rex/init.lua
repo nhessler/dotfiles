@@ -164,9 +164,9 @@ rex.bind(leader .. "s", "session_pick")
 -- Master-stack layout, as in tuios: watch.lua keeps every window in shape
 -- (see layout.lua). Its order is the master, then the stack. f and b focus
 -- the next or previous pane in that order, wrapping around. m focuses the
--- master. M makes the focused pane the master, and the old master the first
--- stack pane; F and B move it one place forward or back along the order, so
--- B from the first stack spot promotes it, and F demotes the master.
+-- master. M swaps the focused pane with the master; F and B move it one
+-- place forward or back along the order, so B from the first stack spot
+-- promotes it, and F demotes the master.
 local layout = require("layout")
 -- f and b fall back to Rex's own next/previous outside a layout (one pane,
 -- or focus in a floating pane).
@@ -198,7 +198,7 @@ local function reorder(name, title, description, how)
   }
 end
 reorder("layout_promote", "Make Pane the Master",
-  "Moves the focused pane into the master spot; the old master leads the stack.", "promote")
+  "Swaps the focused pane with the master.", "promote")
 reorder("layout_forward", "Move Pane Forward",
   "Moves the focused pane one place later in the layout: master, then the stack.", 1)
 reorder("layout_back", "Move Pane Back",

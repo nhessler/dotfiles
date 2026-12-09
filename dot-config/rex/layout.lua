@@ -262,28 +262,18 @@ function M.focus_step(step)
   return false
 end
 
--- Move order[i] to place stop by swapping it with its neighbours, so the
--- shape and its sizes stay as they are. Moving to 1 makes it the master and
--- the old master the first stack pane.
-local function shift(order, i, stop)
-  local step = stop < i and -1 or 1
-  for j = i, stop - step, step do
-    rex.session.swap_blocks{ block_id = order[j], other_block_id = order[j + step] }
-    order[j], order[j + step] = order[j + step], order[j]
-  end
-end
-
--- Leader M (how = "promote"), F (1) and B (-1): move block to the master
--- spot, or one place along the order.
+-- Leader M (how = "promote"), F (1) and B (-1): swap block with the master,
+-- or with its neighbour along the order. Swapping two panes keeps the shape
+-- and its sizes as they are.
 function M.reorder(block_id, how)
   local view = rex.session.view{}
   for _, w in ipairs(view and view.windows or {}) do
     local order = read_shape(tiled_panes(w)) or {}
     for i, id in ipairs(order) do
       if id == block_id then
-        local stop = (how == "promote") and 1 or i + how
-        if stop < 1 or stop > #order then return end
-        shift(order, i, stop)
+        local other = order[(how == "promote") and 1 or i + how]
+        if not other or other == block_id then return end
+        rex.session.swap_blocks{ block_id = block_id, other_block_id = other }
         rex.session.focus_block{ block_id = block_id }
         return
       end
@@ -303,10 +293,11 @@ local function is_agent(block_id)
   return false
 end
 
--- Leader A: promote an agent's pane, as M does, and focus it. The first
--- agent opened goes first; with an agent already the master, the next one
--- (in the order they were opened) takes over, so pressing it again cycles
--- through them. With one agent, already the master, it just focuses it.
+-- Leader A: swap an agent's pane with the master, as M does, and focus it.
+-- The first agent opened goes first; with an agent already the master, the
+-- next one (in the order they were opened) takes over, so pressing it again
+-- cycles through them. With one agent, already the master, it just focuses
+-- it.
 function M.promote_agent()
   local view = rex.session.view{}
   for _, w in ipairs(view and view.windows or {}) do
@@ -322,8 +313,8 @@ function M.promote_agent()
       for i, id in ipairs(agents) do
         if id == order[1] then pick = agents[i % #agents + 1] end
       end
-      for i, id in ipairs(order) do
-        if id == pick and i > 1 then shift(order, i, 1) end
+      if pick ~= order[1] then
+        rex.session.swap_blocks{ block_id = pick, other_block_id = order[1] }
       end
       rex.session.focus_block{ block_id = pick }
       return
