@@ -37,10 +37,8 @@ local function lead(key, action)
   rex.bind(leader .. key, "leader_do", { action = action })
 end
 
--- Emacs-style movement: f/b forward/back a pane, n/p next/previous session
--- (in sidebar order).
-lead("f", "pane.focus_next")
-lead("b", "pane.focus_previous")
+-- Emacs-style movement: n/p next/previous session (in sidebar order). f/b,
+-- forward/back a pane, are with the layout below.
 lead("n", "session.next")
 lead("p", "session.previous")
 
@@ -164,11 +162,28 @@ rex.action{
 rex.bind(leader .. "s", "session_pick")
 
 -- Master-stack layout, as in tuios: watch.lua keeps every window in shape
--- (see layout.lua). m focuses the master. M makes the focused pane the
--- master, and the old master the first stack pane; F and B move it one place
--- forward or back along the order -- master, then the stack -- so B from the
--- first stack spot promotes it, and F demotes the master.
+-- (see layout.lua). Its order is the master, then the stack. f and b focus
+-- the next or previous pane in that order, wrapping around. m focuses the
+-- master. M makes the focused pane the master, and the old master the first
+-- stack pane; F and B move it one place forward or back along the order, so
+-- B from the first stack spot promotes it, and F demotes the master.
 local layout = require("layout")
+-- f and b fall back to Rex's own next/previous outside a layout (one pane,
+-- or focus in a floating pane).
+local function focus_step(name, title, step, fallback)
+  rex.action{
+    name = name, title = title, category = "Layout",
+    description = "Focuses the " .. (step > 0 and "next" or "previous")
+      .. " pane in the layout's order: master, then the stack.",
+    run  = function()
+      if not layout.focus_step(step) then rex.client.queue(fallback) end
+    end,
+  }
+end
+focus_step("layout_focus_next", "Focus Next Pane in Layout", 1, "pane.focus_next")
+focus_step("layout_focus_previous", "Focus Previous Pane in Layout", -1, "pane.focus_previous")
+rex.bind(leader .. "f", "layout_focus_next")
+rex.bind(leader .. "b", "layout_focus_previous")
 rex.action{
   name = "layout_focus_master", title = "Focus Master Pane", category = "Layout",
   description = "Focuses the master pane of the layout.",

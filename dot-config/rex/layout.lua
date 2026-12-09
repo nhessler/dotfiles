@@ -1,7 +1,7 @@
 -- Master-stack layout for Rex windows, as tuios's: one master pane and a
 -- stack of the rest. watch.lua keeps every window in shape (tend); init.lua's
--- leader m focuses the master (focus_master), and M, F and B reorder it
--- (reorder).
+-- leader m focuses the master (focus_master), f and b walk the order
+-- (focus_step), and M, F and B reorder it (reorder).
 --
 --   1 pane                       left alone
 --   2 panes                      master right at 60%
@@ -239,6 +239,26 @@ function M.focus_master()
       return
     end
   end
+end
+
+-- Leader f (1) and b (-1): focus the next or previous pane in the order,
+-- wrapping around. False when the active window isn't in a shape or focus
+-- is outside it (a floating pane), so the caller can use Rex's own.
+function M.focus_step(step)
+  local view = rex.session.view{}
+  for _, w in ipairs(view and view.windows or {}) do
+    if w.window_id == view.active_window_id then
+      local order = read_shape(tiled_panes(w)) or {}
+      for i, id in ipairs(order) do
+        if id == w.focused_block_id then
+          rex.session.focus_block{ block_id = order[(i - 1 + step) % #order + 1] }
+          return true
+        end
+      end
+      return false
+    end
+  end
+  return false
 end
 
 -- Leader M (how = "promote"), F (1) and B (-1): move block one place along
