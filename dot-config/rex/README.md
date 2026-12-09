@@ -14,7 +14,9 @@ rex do -C $C client.setting.interface.appearance.tint value=true
 rex do -C $C client.setting.interface.appearance.style value=classic
 rex do -C $C client.setting.terminal.typography.font value="MesloLGMDZ Nerd Font Mono"
 rex do -C $C client.setting.terminal.typography.size value=13
-rex do -C $C client.setting.interface.active_panes.active_border_color value=blue
+rex do -C $C client.setting.interface.active_panes.active_border value=true
+rex do -C $C client.setting.interface.active_panes.active_border_color value=text
+rex do -C $C client.setting.interface.active_panes.active_border_opacity value=100
 rex do -C $C client.setting.interface.inactive_panes.content_opacity value=100
 ```
 
@@ -25,5 +27,8 @@ Why these:
 - **Always dark**, because Ghostty uses one theme whatever macOS's appearance
   is. On `auto`, Rex switches to its light theme in light mode.
 - **Font and size** match Ghostty (13 is Ghostty's default).
-- **`blue` highlight** is orange in Monokai Classic, the same accent tuios uses.
+- **White highlight at full strength** (`text`, the terminal's text color)
+  around the focused pane, so it stands out more than the orange accent
+  (`blue` in Monokai Classic) that tuios uses. 100 is past the top of the
+  opacity range, so Rex takes its maximum.
 - **No dimming** of unfocused panes, as in tuios.
