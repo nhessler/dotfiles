@@ -29,9 +29,9 @@ You are inside tuios when `TUIOS_ENV=1`. `TUIOS_PANE_ID` is your own window, and
   session**. All of a
   project's windows — agent, server, tests — are tiled together in that one
   workspace. Don't create or move things to other workspaces.
-- He minimizes windows to get them out of the way (his call, not your
-  default), so a window existing doesn't mean he can see it. **Visible means
-  not minimized.**
+- **Windows stay open and tiled, between runs too** (a change from his old
+  habit of minimizing them, 2026-12-08). Never minimize one. **Visible means
+  not minimized**: if you find one minimized, restore it.
 - Layout: sessions start in **master-stack** (`startup.layout`), shaped by
   the layout watcher below. `leader L enter` swaps the focused window into
   the master slot. UNVERIFIED: whether a window opened with `--no-focus`
@@ -83,11 +83,10 @@ You are inside tuios when `TUIOS_ENV=1`. `TUIOS_PANE_ID` is your own window, and
 
 He does not want work hidden behind the prompt. Servers, watchers and test
 runners get their own **named** window in the current session, **tiled and
-visible** by default. Minimize only when he asks.
+visible**, and they stay that way between runs.
 
-He minimizes the `tests` window between runs, so checking once per session
-isn't enough ("please check on every test run"). Make `--restore` part of
-**every** run; it does nothing to a window that's already visible.
+Keep `--restore` in **every** run anyway: it does nothing to a window that's
+already visible, and brings one back if it got minimized somehow.
 
 Everything below was verified end to end on tuios 0.8.5 (2026-10-07). Always
 quote `"$S"` — session names contain spaces.

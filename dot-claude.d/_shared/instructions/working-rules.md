@@ -36,9 +36,9 @@ whatever persona the account uses.
   commands) that Nathan can see and take over, never as background jobs
   hidden behind the prompt.
 - Type the command into the pane's shell so the shell outlives the process.
-- Visible means not minimized, not merely open. Nathan minimizes panes
-  between runs, so restore the pane as part of every run (tests, builds,
-  server restarts), not once per session.
+- Visible means open and tiled, not minimized. Nathan keeps these panes
+  open all the time, between runs too: never minimize one, and if you find
+  one minimized, restore it before running anything in it.
 - If no multiplexer is available, say so and ask.
 
 ## Share the browser politely
