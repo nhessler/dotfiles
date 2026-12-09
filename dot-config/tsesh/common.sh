@@ -1,6 +1,6 @@
 # Shared by tsesh's scripts: sesh-style session picking for tuios and Rex,
-# behind `nh projects open` (`nh open`), and in tuios leader s (pick) and
-# leader l (last).
+# behind `nh projects open` (`nh open`), leader s (pick) in tuios and Rex,
+# and tuios leader l (last).
 #
 # tuios needs 0.9.0+: `tuios switch-session --create --cwd` moves a client
 # to a session in place (creating it if needed), and `tuios new --cwd` makes
@@ -190,7 +190,8 @@ picker_header=$'\e[31m●\e[0m needs you  \e[33m●\e[0m waiting  \e[32m●\e[0m
 picker_colors='fg:8,fg+:15:bold,bg+:#3e3d32,hl:6,hl+:6:bold,query:15,prompt:6,pointer:6,marker:5,header:7,info:8,separator:8,scrollbar:8,spinner:6,border:8,gutter:-1'
 
 # fzf over picker rows on stdin. Prints the choice as name<TAB>dir; fails
-# if cancelled. The cursor starts below the ▶ row, if there is one.
+# if cancelled. The cursor starts below the ▶ row, if there is one. Any
+# arguments go on to fzf.
 # --sync + start (not load): keys pressed before the list is up (arrows
 # included) are applied after the cursor is placed, instead of the cursor
 # placement undoing them. fzf keeps the cursor's row as the query changes,
@@ -203,13 +204,14 @@ pick_fzf() {
   pick=$(printf '%s\n' "$rows" |
     fzf --ansi --reverse --no-sort --delimiter=$'\t' --with-nth=1 \
         --prompt='session> ' --sync --bind="start:pos($start)" --bind=change:first \
-        --header="$picker_header" --color="$picker_colors"
+        --header="$picker_header" --color="$picker_colors" "$@"
   ) || return 1
   printf '%s\n' "${pick#*$'\t'}"
 }
 
-# The whole picker, in this terminal ($1: the current session, if any).
-choose() { picker_rows "$1" | pick_fzf; }
+# The whole picker, in this terminal ($1: the current session, if any; any
+# more arguments go to fzf).
+choose() { picker_rows "$1" | pick_fzf "${@:2}"; }
 
 # The Rex app client to switch: the one showing this terminal's session, else
 # the first app connected.

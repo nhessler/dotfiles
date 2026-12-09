@@ -3,6 +3,13 @@
 -- palette). Theme, font and other look settings live in the app, not here;
 -- see README.md.
 
+-- The server runs this file with a bare environment: HOME, REX_SERVER and a
+-- PATH (/usr/bin:/bin:/usr/sbin:/sbin) without rex or Homebrew. Rex keeps the
+-- server's own rex in this folder, so commands started from here use it.
+local home    = os.getenv("HOME")
+local rex_dir = home .. "/Library/Application Support/com.superlogical.rex"
+  .. "/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
+
 -- Leader: ctrl+\ then a key, as in tuios. Keys get added as Nathan starts
 -- using them, not all at once. A key sequence, not a key mode: a once mode
 -- stays open after a key it doesn't bind, and its hints panel lists every
@@ -90,20 +97,82 @@ rex.action{
 rex.bind(leader .. "g", "scratch_toggle")
 -- Hiding scratch when it loses focus lives in watch.lua (below).
 
+-- Session picker: leader s runs tsesh's picker -- the fzf list `nh open` and
+-- tuios's leader s show, colors and all -- in a floating pane sized like
+-- tuios's popup (64 columns, 80% tall). The picker switches the app itself
+-- (tsesh's go_to), and the pane closes when it exits. It starts with no
+-- shell, for speed, so it's given what a shell would supply: a PATH with
+-- jq, zoxide, fzf and rex, and the locale (so ties sort as in a terminal).
+-- It's also told the session on screen, which saves it asking Rex while
+-- the pane is still blank.
+local pick_columns = 64
+
+-- The active window's width in columns: a tiled pane's columns over its
+-- share of the window's width. Panes count columns; layers use fractions.
+local function window_columns(view)
+  local function leaf(node)
+    if type(node) ~= "table" then return nil end
+    if node.block_id then return node end
+    for k, v in pairs(node) do
+      local found = k ~= "rect" and leaf(v)
+      if found then return found end
+    end
+  end
+  for _, w in ipairs(view and view.windows or {}) do
+    for _, layer in ipairs(w.window_id == view.active_window_id and w.layers or {}) do
+      local node = layer.kind == "tiled" and leaf(layer.layout)
+      if node then
+        local ok, size = pcall(rex.block.call, "com.superlogical.terminal", "size",
+          { block_id = node.block_id })
+        if ok and size and size.columns then return size.columns / node.rect[3] end
+      end
+    end
+  end
+end
+
+rex.action{
+  name        = "session_pick",
+  title       = "Switch Session or Project…",
+  description = "Opens the session picker that nh open shows, in a floating pane.",
+  run         = function()
+    local view = rex.session.view{}
+    local cols = window_columns(view)
+    local w = cols and math.min(pick_columns / cols, 0.9) or 0.4
+    local _, err = rex.session.new_layer{
+      bounds = { (1 - w) / 2, 0.1, w, 0.8 },
+      layout = { block = {
+        flavor  = "com.superlogical.terminal.shell",
+        label   = "sessions",
+        options = {
+          -- Not a login session: that prints macOS's "Last login: ..."
+          -- banner, which flashes in the pane before fzf draws.
+          shell   = "none",
+          login   = false,
+          command = { home .. "/.config/tsesh/pick" },
+          env     = {
+            PATH          = rex_dir .. ":/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+            LANG          = "en_US.UTF-8",
+            TSESH_CURRENT = view and view.label,
+          },
+        },
+      } },
+      focus = true,
+    }
+    if err then error(err, 0) end
+  end,
+}
+rex.bind(leader .. "s", "session_pick")
+
 -- Watchers: event handlers only run in a long-lived `rex do` script, so
 -- loading this file (re)starts watch.lua, stopping the one from the last
 -- load first. `rex config check` runs this too; harmless, the new watcher
--- does the same job. The server runs this with PATH lacking rex, so use the
--- server's own copy, which Rex keeps at this path.
+-- does the same job.
 do
-  local home   = os.getenv("HOME")
-  local server = home .. "/Library/Application Support/com.superlogical.rex"
-    .. "/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
   local script = home .. "/.config/rex/watch.lua"
   local log    = home .. "/Library/Logs/rex-watch.log"
   rex.exec{ "pkill", "-f", script }
   rex.exec.start({ "sh", "-c", 'exec "$0" --autostart=false do "$1" --all >>"$2" 2>&1',
-    server, script, log }, { detach = true })
+    rex_dir .. "/rex", script, log }, { detach = true })
 end
 
 -- Keep last. Rex types a key the sequence doesn't bind into the shell, and
