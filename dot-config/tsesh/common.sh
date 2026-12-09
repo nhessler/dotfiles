@@ -68,7 +68,9 @@ project_for() {
 }
 
 # Every project as name<TAB>dir: the externals, then the ~/Projects repos
-# most-used first (zoxide score; 0 if zoxide has never seen one).
+# most-used first (zoxide score; 0 if zoxide has never seen one). A repo's
+# name comes straight from its path ("org › repo", as project_for gives),
+# not a project_for per repo, to keep the picker quick.
 projects() {
   externals
   {
@@ -79,8 +81,11 @@ projects() {
     $0 == "---" { repos = 1; next }
     !repos      { s = $1; sub(/^ *[0-9.]+ /, ""); score[$0] = s; next }
                 { print ($0 in score ? score[$0] : 0), $0 }
-  ' | sort -rn | sed 's/^[0-9.]* //' |
-    while read -r dir; do project_for "$dir"; done
+  ' | sort -rn | awk -v root="$projects_root/" '{
+    sub(/^[0-9.]+ /, "")
+    split(substr($0, length(root) + 1), part, "/")
+    printf "%s › %s\t%s\n", part[1], part[2], $0
+  }'
 }
 
 # Open sessions, most recent first. Rex keeps no recency, so there it's
@@ -139,10 +144,11 @@ status_color() {
 # session yet (dir is empty
 # for an open session). Colors are slots that are true in his Monokai
 # theme: 31 pink, 33 yellow, 32 green, 90 gray (it has no red).
+# The awk at the end drops repeated names, and so the projects that already
+# have a session, since sessions come first.
 picker_rows() {
-  local status open s st c name dir icon
+  local status s st c name dir icon
   status=$(session_status)
-  open=$(cut -f1 <<<"$status")
   # Current session first (a busy agent elsewhere can out-rank it on recency).
   status=$(awk -F'\t' -v cur="$1" '$1 == cur { print; next } { rest = rest $0 "\n" }
                                   END { printf "%s", rest }' <<<"$status")
@@ -159,7 +165,7 @@ picker_rows() {
     # action.
     printf '\e[36m+\e[0m new session\t+\t%s\n' "$HOME"
     projects | while IFS=$'\t' read -r name dir; do
-      grep -qxF "$name" <<<"$open" || printf '\e[90m○\e[0m %s\t%s\t%s\n' "$name" "$name" "$dir"
+      printf '\e[90m○\e[0m %s\t%s\t%s\n' "$name" "$name" "$dir"
     done
   } | awk -F'\t' '!seen[$2]++'
 }
