@@ -188,10 +188,13 @@
     "type": "command",
     "command": "$CLAUDE_CONFIG_DIR/scripts/statusline.sh"
   },
-  "theme": "auto",
   "modelSettings": {
     "claude-opus-5-5": {
       "effortLevel": "xhigh"
     }
+  },
+  "theme": "auto",
+  "enabledPlugins": {
+    "typescript-lsp@claude-plugins-official": true
   }
 }
