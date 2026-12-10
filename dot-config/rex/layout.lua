@@ -9,11 +9,14 @@
 --   3+, side columns >= 80 cols  master center at 40%, the stack either side
 --   3+, too narrow for that      master right at 60%, the stack on the left
 --
--- The order is the master, then the stack. In the center shape the left
--- column holds stack panes 1, 3, 5... and the right 2, 4..., each top to
--- bottom; on the left the stack runs top to bottom. Rex has no layouts, so
--- the order is read back from where the panes sit, and a shape is built by
--- moving every stack pane beside the master.
+-- The order is the master, then the stack, which reads like text: down the
+-- left column, then down the right (the left taking the odd one out). So
+-- with 5 panes the left holds stack panes 1 and 2 and the right 3 and 4;
+-- a sixth moves 3 to the bottom of the left. With the stack in one column
+-- on the left, it's the same order top to bottom, so nothing jumps around
+-- between the shapes. Rex has no layouts, so the order is read back from
+-- where the panes sit, and a shape is built by moving every stack pane
+-- beside the master.
 
 local M = {}
 
@@ -103,9 +106,8 @@ local function read_shape(panes)
     local l, r = cols[1].panes, cols[3].panes
     if #l ~= #r and #l ~= #r + 1 then return nil end
     order = { cols[2].panes[1].id }
-    for i = 1, #l do
-      order[#order + 1] = l[i].id
-      if r[i] then order[#order + 1] = r[i].id end
+    for _, list in ipairs{ l, r } do
+      for _, p in ipairs(list) do order[#order + 1] = p.id end
     end
     return order, "center", sized and near(cols[2].w, CENTER_MASTER) and near(cols[1].w, cols[3].w)
   end
@@ -125,9 +127,12 @@ local function build(sid, order, shape)
 
   local master = order[1]
   if shape == "center" then
+    -- The stack reads down the left column, then down the right, the left
+    -- taking the odd one out.
     local left, right = {}, {}
+    local split = 1 + math.ceil((#order - 1) / 2)
     for i = 2, #order do
-      local side = (i % 2 == 0) and left or right
+      local side = (i <= split) and left or right
       side[#side + 1] = order[i]
     end
     local side = (1 - CENTER_MASTER) / 2
