@@ -104,6 +104,7 @@ rex.bind(leader .. "g", "scratch_toggle")
 -- It's also told the session on screen, which saves it asking Rex while
 -- the pane is still blank.
 local pick_columns = 64
+local pick_path = rex_dir .. ":/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 -- The active window's width in columns: a tiled pane's columns over its
 -- share of the window's width. Panes count columns; layers use fractions.
@@ -148,7 +149,7 @@ rex.action{
           login   = false,
           command = { home .. "/.config/tsesh/pick" },
           env     = {
-            PATH          = rex_dir .. ":/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+            PATH          = pick_path,
             LANG          = "en_US.UTF-8",
             TSESH_CURRENT = view and view.label,
           },
@@ -160,6 +161,32 @@ rex.action{
   end,
 }
 rex.bind(leader .. "s", "session_pick")
+
+-- Jobs: leader r picks one of the project's .rex/ scripts (server, tests,
+-- build ...) and runs it in the pane labeled with its name, through
+-- task.lua; see rex/tasks. The picker opens in the focused pane's folder,
+-- so that's the project it lists, and is set up like the session picker.
+rex.action{
+  name        = "task_pick",
+  title       = "Run a Job…",
+  description = "Picks one of the project's .rex/ scripts and runs it in its pane.",
+  run         = function(ctx)
+    local cols = window_columns(rex.session.view{})
+    local w = cols and math.min(56 / cols, 0.9) or 0.4
+    local options = {
+      shell = "none", login = false, command = { home .. "/.config/rex/tasks" },
+      env   = { PATH = pick_path, LANG = "en_US.UTF-8" },
+    }
+    options.cwd = pane_dir(ctx.block_id)
+    local _, err = rex.session.new_layer{
+      bounds = { (1 - w) / 2, 0.2, w, 0.5 },
+      layout = { block = { flavor = "com.superlogical.terminal.shell", label = "jobs", options = options } },
+      focus  = true,
+    }
+    if err then error(err, 0) end
+  end,
+}
+rex.bind(leader .. "r", "task_pick")
 
 -- Master-stack layout, as in tuios: watch.lua keeps every window in shape
 -- (see layout.lua). Its order is the master, then the stack. f and b focus
