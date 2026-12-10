@@ -36,10 +36,12 @@ and the guide disagree, this file wins: it records how Nathan works.
 
 ## Pane labels: name the job, not the pane
 
-- A pane gets a label **only when it's a job's pane**: the label is the
-  name of the project's `.rex/` script it runs (see the jobs section), and
-  `task.lua` sets it. Rex shows the label in the pane header and the tab,
-  and the CLI targets it: `rex capture -b test`.
+- A pane gets a label **only when it's a job's pane** (the label is the
+  name of the project's `.rex/` script it runs, see the jobs section, and
+  `task.lua` sets it) **or the project's `.rex/layout` names it** (leader
+  `=` sets that). Don't label panes yourself. Rex shows the label in the
+  pane header and the tab, and the CLI targets it: `rex capture -b test`.
+  An unlabeled pane reports the label `shell`.
 - **A job's pane does only that job.** Never borrow it for something else
   or chain a second command onto its command line.
 - **Unlabeled panes are for one-off commands** (a migration, `mix
@@ -74,9 +76,10 @@ rex do ~/.config/rex/task.lua name=web stop=true
 rex capture -b test --trim | tail -40                         # then read the output
 ```
 
-- **Never create or change a `.rex/` script without asking Nathan first.**
-  The scripts are the boundary: `task.lua` only runs what's there, which is
-  why it's safe to allow. If a job is missing, it says so; ask him.
+- **Never create or change anything in `.rex/` without asking Nathan
+  first**, a script or the layout file. The scripts are the boundary:
+  `task.lua` only runs what's there, which is why it's safe to allow. If a
+  job is missing, it says so; ask him.
 - **Run jobs through `task.lua`, not by typing into panes** (`rex send`), and
   ad-hoc commands with your own Bash tool, so his guards see them.
 - **A busy pane is restarted**: Ctrl-C, then the shell's prompt, then the
@@ -98,6 +101,11 @@ rex capture -b test --trim | tail -40                         # then read the ou
   args=[N]`; leader `r` shows it and asks for them. Pass them with `args=`.
 - Nathan runs the same jobs with leader `r` (Enter runs or restarts, ctrl-x
   stops).
+- **`.rex/layout` isn't a job**: it's a plain file listing the window's
+  stack in reading order, a pane label (a job's name, say) or `-` for an
+  unlabeled pane on each line. Leader `=` arranges the window by it,
+  opening missing panes without starting their jobs. So `layout` and
+  `shell` (an unlabeled pane's label) can't be job names.
 
 ## Gotchas found so far
 
