@@ -1,1 +1,3 @@
 **/.claude/settings.local.json
+# A project's Rex job scripts (rex/task.lua, leader r): local for now.
+.rex/
