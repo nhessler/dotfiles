@@ -6,7 +6,9 @@
 --   rex do ~/.config/rex/task.lua name=JOB stop=true
 --
 -- Any executable script in the project root's .rex/ is a job, named for its
--- file (kept out of git by the global excludes). Agents never create or
+-- file (kept out of git by the global excludes), except two names: layout
+-- is the layout file (leader =; layout.lua's arrange), and shell is what
+-- Rex calls an unnamed pane. Agents never create or
 -- change one without asking Nathan: this only runs what's there, so a
 -- permission rule for task.lua lets an agent run those and nothing else.
 -- args are passed to the script quoted, as plain arguments; a script that
@@ -46,6 +48,10 @@ local name = args.name
 if not (type(name) == "string" and name:match("^[%w_.-]+$")) then
   error("usage: task.lua name=JOB [args=WORDS] [restart is automatic | stop=true] "
     .. "[wait=false] [timeout=SECONDS] [interrupts=2] [dir=FOLDER]", 0)
+end
+if name == "layout" or name == "shell" then
+  error(name .. " can't be a job: " .. (name == "layout"
+    and ".rex/layout is the layout file (leader =)" or "shell is Rex's label for an unnamed pane"), 0)
 end
 
 local function call(block_id, method, a)

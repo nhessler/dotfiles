@@ -32,6 +32,9 @@ job_rows() {
   for f in "$root"/.rex/*; do
     [ -f "$f" ] && [ -x "$f" ] || continue
     name=${f##*/}
+    # Not jobs: the layout file (leader =), and Rex's label for an unnamed
+    # pane.
+    [ "$name" != layout ] && [ "$name" != shell ] || continue
     label="$name $(printf '\e[90m%s\e[0m' "$(usage "$f")")"
     block=$(jq -r --arg n "$name" '[.blocks[] | select(.label == $n)][0].block_id // empty' <<<"$blocks")
     if [ -z "$block" ]; then

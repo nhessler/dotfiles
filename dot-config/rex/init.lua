@@ -243,6 +243,37 @@ rex.bind(leader .. "shift+m", "layout_promote")
 rex.bind(leader .. "shift+f", "layout_forward")
 rex.bind(leader .. "shift+b", "layout_back")
 
+-- = arranges the window as the project's .rex/layout lists (layout.lua's
+-- arrange), opening the panes it's missing, or with no such file just puts
+-- the sizes back. The file is the stack in reading order, one pane a line:
+-- a pane's label (a job's name, say) or - for an unnamed pane; # starts a
+-- comment. The project is found from the focused pane's folder up.
+local function layout_entries(dir)
+  while dir do
+    local path = dir .. "/.rex/layout"
+    local r = rex.exec{ "cat", path }
+    if r and r.ok then
+      local entries = {}
+      for line in r.stdout:gmatch("[^\n]+") do
+        local item = line:gsub("#.*", ""):match("^%s*(.-)%s*$")
+        if item == "-" then entries[#entries + 1] = false
+        elseif item ~= "" then entries[#entries + 1] = item end
+      end
+      return entries, dir
+    end
+    dir = dir:match("^(.+)/[^/]+$")
+  end
+end
+rex.action{
+  name = "layout_arrange", title = "Arrange Panes by Layout", category = "Layout",
+  description = "Arranges the window as the project's .rex/layout lists, at the standard sizes.",
+  run  = function(ctx)
+    local entries, root = layout_entries(pane_dir(ctx.block_id))
+    layout.arrange(ctx.session_id, entries, root)
+  end,
+}
+rex.bind(leader .. "[Equal]", "layout_arrange")
+
 -- c opens a pane in the focused pane's folder, as tuios's does; it joins the
 -- end of the stack. x closes the focused pane (so does exiting its shell).
 rex.action{
