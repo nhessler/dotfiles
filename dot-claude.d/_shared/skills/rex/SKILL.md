@@ -29,19 +29,19 @@ and the guide disagree, this file wins: it records how Nathan works.
   made up.
 - **One tab per session.** All of a project's panes (agent, server, tests)
   are tiled together in the session's one tab. The guide's recipes open new
-  tabs (`rex window new`, `rex run`); here, split instead:
-  `rex split -b "$REX_BLOCK" --label tests --focus=false --cwd "$PWD"`.
+  tabs (`rex window new`, `rex run`); here, split instead (`task.lua` opens
+  a job's pane for you): `rex split -b "$REX_BLOCK" --focus=false --cwd "$PWD"`.
 - **Rex can't minimize tiled panes yet**, so a pane you open stays visible.
   That's the point; don't zoom or float it out of the way unless asked.
 
 ## Pane labels: name the job, not the pane
 
-- A pane gets a label **only while it has a standing job**, from one fixed
-  vocabulary used in every project: `server`, `tests`, `build` (and `logs`
-  if needed). Rex shows the label in the pane header and the tab, and the
-  CLI targets it: `rex send -b tests …`, `rex capture -b tests`.
-- **A labeled pane does only its job.** Never borrow `tests` for a build or
-  chain a second job onto its command line.
+- A pane gets a label **only when it's a job's pane**: the label is the
+  name of the project's `.rex/` script it runs (see the jobs section), and
+  `task.lua` sets it. Rex shows the label in the pane header and the tab,
+  and the CLI targets it: `rex capture -b test`.
+- **A job's pane does only that job.** Never borrow it for something else
+  or chain a second command onto its command line.
 - **Unlabeled panes are for one-off commands** (a migration, `mix
   deps.get`). Use the session's unlabeled shell pane; open one only if
   there's none.
@@ -54,33 +54,50 @@ and the guide disagree, this file wins: it records how Nathan works.
 Servers, watchers and test runners run in their labeled pane, **typed into
 its shell** so the shell outlives the process and Nathan can rerun or take
 it over. Never start them as the pane's own program (`--keep-open`,
-`rex run -- cmd`), and never as background Bash. The panes run **fish**:
-write fish syntax (`$status`, not `$?`).
+`rex run -- cmd`), and never as background Bash. They're the project's
+jobs, run with `task.lua` (below), which does the typing. The panes run
+**fish**: write fish syntax (`$status`, not `$?`).
+
+### A project's jobs: `.rex/` scripts and `task.lua`
+
+Servers, test runs and builds run from the project's own scripts in
+`.rex/`, local and ignored by git everywhere. Any executable script there is
+a job named for its file, and runs in the session's pane labeled with that
+name. `~/.config/rex/task.lua` runs one, opening its pane if needed, and
+waits (say the project has `.rex/test` and `.rex/web`):
 
 ```sh
-rex split -b "$REX_BLOCK" --label server --focus=false --cwd "$PWD"  # once
-rex send -b server 'mix phx.server'; rex send-key -b server enter
+rex do ~/.config/rex/task.lua name=test                       # exits with its status
+rex do ~/.config/rex/task.lua name=test args='test/foo_test.exs'
+rex do ~/.config/rex/task.lua name=web                        # (re)starts it, returns once it's up
+rex do ~/.config/rex/task.lua name=web stop=true
+rex capture -b test --trim | tail -40                         # then read the output
 ```
 
-This build has no `rex send --submit`; it arrives with a newer server.
-
-### Waiting for one command: no native signal yet
-
-Rex can wait for a pane's whole program to exit (`rex wait`), not for one
-command typed into its shell. Until it can, end the command with a marker
-that carries the exit status, and poll the pane for it:
-
-```sh
-rex send -b tests 'mix test; printf "nh-done-%s %s\n" 4821 $status'
-rex send-key -b tests enter
-rex capture -b tests --trim | grep 'nh-done-4821 '   # poll until it appears
-```
-
-- **Use a fresh number each run.** The capture includes scrollback, so a
-  marker from an earlier run would match at once.
-- **Split the marker with `%s`**, as above. The typed command line is in the
-  capture too, and must not contain the text you poll for.
-- The number after the marker is the command's exit status.
+- **Never create or change a `.rex/` script without asking Nathan first.**
+  The scripts are the boundary: `task.lua` only runs what's there, which is
+  why it's safe to allow. If a job is missing, it says so; ask him.
+- **Run jobs through `task.lua`, not by typing into panes** (`rex send`), and
+  ad-hoc commands with your own Bash tool, so his guards see them.
+- **A busy pane is restarted**: Ctrl-C, then the shell's prompt, then the
+  job. Phoenix (Erlang's VM, `mix phx.server`, iex) needs Ctrl-C twice --
+  the first only opens its break menu -- and `task.lua` sends two to a pane
+  running beam. `interrupts=2` forces two elsewhere.
+- **A job that keeps running says when it's up** in its script:
+  `# rex: ready=port` (any port opens in its pane), `# rex:
+  ready=port:4000`, or `# rex: ready=text:Running`. `task.lua` returns
+  once it's up, or with its exit status if it dies first. Jobs without that
+  line are waited on until they finish.
+- **Exit 125: the pane's shell never reported the start.** It isn't fish,
+  or it was opened before `fish/conf.d/rex-run.fish` existed: `exec fish`
+  in it. 124 is your timeout (the job keeps running); 126 means it
+  finished but Rex dropped its status before it was read.
+- **Give the Bash call a longer timeout than the job.** The Bash tool stops
+  waiting at its own limit (default 2 minutes).
+- **A script that takes arguments declares them** in a line like `# rex:
+  args=[N]`; leader `r` shows it and asks for them. Pass them with `args=`.
+- Nathan runs the same jobs with leader `r` (Enter runs or restarts, ctrl-x
+  stops).
 
 ## Gotchas found so far
 
@@ -101,6 +118,12 @@ rex capture -b tests --trim | grep 'nh-done-4821 '   # poll until it appears
   equivalent). Don't type into another agent's pane; tell Nathan instead.
 - **Never kill a session or close panes Nathan may still want** without
   asking. Close the panes and sessions you opened when you're done.
+- **Lua in this build lags the docs.** No `rex.block()` handles (use
+  `rex.block.call` with `block_id`); terminals take `write`, not `input`;
+  `program_status_changed` reaches a script with only `block_id`, so read
+  the records with `program_status`; `rex.call` doesn't fill in the session
+  (`rex.session.*` does). A script that makes a pane and also polls it sees
+  it frozen until the script ends: poll from a separate script.
 - **Theme, font and other look settings live in the app**, not `init.lua`.
   `dot-config/rex/README.md` has the `rex do` checklist.
 - Config lives in `dot-config/rex/` in the dotfiles repo (`~/.config/rex`).
