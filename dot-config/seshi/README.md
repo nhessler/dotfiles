@@ -1,0 +1,129 @@
+# seshi
+
+seshi is what we build on top of a terminal multiplexer: how panes are
+laid out, a project's jobs, the agents running in panes and the mail between
+them, the session picker and a scratch shell. The name is sesh (sessions)
+plus sushi. It's omakase, with the opinions chosen for you, and okonomi
+(your own order) when you need to break them.
+
+It runs on Rex only for now. It's built so other multiplexers (tuios, tmux
+and others) can follow: everything that knows Rex sits in one adapter.
+
+## Components
+
+| Component | What it does | Used from |
+|---|---|---|
+| **layout** | Where panes go. The tiled master stack, a project's `.seshi/layout` (its panes in order), and floating panes: their size, hiding when focus leaves, minimize and restore. | the watcher; leader `m M f b F B c x =` |
+| **pick** | The session picker, one session per project. | leader `s`; `nh open` |
+| **scratch** | A scratch shell in a float that toggles. | leader `g` |
+| **jobs** | A project's `.seshi/` scripts, each run in the pane labeled with its name. | leader `r`; `seshi run`, `seshi stop` |
+| **agents** | Finds the panes running agents, which harness each one is, and its state. | leader `A`; `seshi agents` |
+| **mail** | Agents messaging agents: ask and reply, queue a next task, leave notes. | `seshi mail` |
+
+pick and scratch run inside floats that layout provides, and so does jobs'
+picker.
+
+## Layers
+
+```
+front ends   Rex keys (init.lua)    seshi command (agents, scripts)    fzf pickers
+                  \                         |                          /
+components            layout · pick · scratch · jobs · agents · mail
+                  /                                                    \
+adapters     multiplexer: rex (tuios, tmux, ... later)    harness: claude, codex, gemini, ...
+storage      .seshi/ in each project                       $XDG_STATE_HOME/seshi
+```
+
+## Rules
+
+1. **Only the multiplexer adapter talks to the multiplexer.** Components
+   never call `rex.*`. Panes, splits, labels, screen reads, typing, events
+   and timers all go through the adapter. This keeps other multiplexers
+   cheap to add, and it's what lets components run under tests.
+2. **What's known about each agent harness lives in one table:** how to
+   recognize it (its program status, its title), its states, and what its
+   empty prompt looks like. Harnesses name and title themselves differently,
+   so add an entry as each one is figured out.
+3. **Agents and scripts use one command, `seshi`.** They never `rex do` a
+   seshi script directly.
+4. **One watcher handles everything driven by events:** tending the
+   layout, delivering mail, the queue. No second background process.
+5. **Front ends stay thin.** Key bindings (in Rex's `init.lua`) and the fzf
+   pickers call into components and hold no logic of their own.
+6. **Each component keeps its opinions in one defaults table:** sizes,
+   waits, limits. Nothing overrides them until something needs to.
+7. **Nothing an agent wrote is ever typed into another agent.** Only
+   seshi's own fixed lines are typed, and only through mail's delivery
+   gate.
+8. **Components come with unit tests.** A change isn't done until `seshi
+   test` passes and its real path has been tried.
+
+Rex runs Lua 5.1: no `goto`, no `//`, `unpack` rather than `table.unpack`,
+and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
+
+## Storage
+
+- **`.seshi/` in a project's root:** its jobs (executable scripts, with
+  `# seshi:` lines for arguments and readiness) and its `layout` file. It's
+  local and ignored by git everywhere (the global excludes). `layout` and
+  `shell` (Rex's label for an unnamed pane) can't be job names.
+- **`$XDG_STATE_HOME/seshi`** (by default `~/.local/state/seshi`): mail,
+  and anything else seshi keeps between runs.
+- **Log:** `~/Library/Logs/seshi-watch.log`, the watcher's.
+
+## Mail
+
+- Mail moves only between agents. There's no inbox for the person: each
+  agent already talks to Nathan in its own pane.
+- **The only text typed into an agent is a fixed line seshi writes,** with
+  no sender text in it:
+
+  ```
+  [seshi] A question from another agent, not from Nathan. Read it with: seshi mail read 7f3a
+  ```
+
+  The message itself arrives as the output of that command, under a header
+  that names the sender and says it carries none of Nathan's permissions.
+  A reply reaches the asker as the output of its own `seshi mail ask`.
+- **The delivery gate** types only when the agent is at rest (idle or
+  done), never while it waits on its person (blocked), and only when its
+  input box reads empty by its harness's rule. Faint or gray text counts as
+  empty, and a harness with no rule gets a longer rest instead. After
+  typing, the agent has 5 seconds to start working, or the sender hears it
+  stalled. A message held too long is reported back to its sender. A draft
+  is never cleared.
+- **The sender is a claim.** seshi fills it in from the calling pane, but
+  Rex can't prove who called.
+- Borrowed from tuios (MIT): the delivery rules and the prompt-box
+  patterns, credited where they're used.
+
+## Testing
+
+1. **Unit tests** (`seshi test`) run in Rex's own Lua through `rex do`,
+   against a fake multiplexer. The fake holds panes, sizes, labels, states
+   and screens, and records what a component asks of it. The runner swaps
+   `rex` for a stub that errors, so tests never touch a real server.
+   Harness rules are tested against real screen captures kept as fixtures.
+2. **Adapter tests** (planned) run against a throwaway Rex server with its
+   own socket and state. It has no app attached, so its terminals stay 80
+   columns wide and window sizes can't be tested there.
+3. **In the real app:** keys, floats and sizes, tried before anything is
+   handed back.
+4. **Static checks:** `rex config check`, plus `command -p bash -n` and
+   `shellcheck` for shell scripts.
+
+## Status
+
+- **Built, still under Rex names:**
+  - layout: `rex/layout.lua`, `rex/watch.lua`, the bindings in `rex/init.lua`;
+  - jobs: `rex/task.lua`, `rex/tasks`, `fish/conf.d/rex-run.fish`;
+  - pick: `tsesh/`;
+  - scratch: `rex/init.lua`;
+  - agents: leader `A` in `rex/layout.lua`.
+
+  That code predates the adapter and calls Rex directly.
+- **Next:**
+  1. Rename rex → seshi. `tsesh/` waits, since tuios still uses it.
+  2. Mail, which brings the test runner, the fake multiplexer and the
+     first adapter.
+  3. Move layout and jobs onto the adapter, pinned by tests first.
