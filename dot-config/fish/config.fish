@@ -69,6 +69,11 @@ if set -q REX_BIN_DIR
     set -gx PATH $REX_BIN_DIR (string match --invert -- $REX_BIN_DIR $PATH)
 end
 
+# seshi's one command (~/.config/seshi/README.md), last so it shadows nothing.
+if not contains -- $HOME/.config/seshi/bin $PATH
+    set -gx PATH $PATH $HOME/.config/seshi/bin
+end
+
 # Don't forget to manually link asdf completions
 # $> ln -s ~/.asdf/completions/asdf.fish ~/.config/fish/completions
 
