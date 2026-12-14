@@ -1,10 +1,10 @@
 #!/bin/bash
-# leader r: pick one of this project's jobs -- its .rex/ scripts -- and run
-# it in its pane through task.lua. Enter runs it (restarting it if its pane
-# is busy), asking first for the arguments a script declares in a
-# `# rex: args=...` line; ctrl-x stops it. init.lua's task_pick runs this in
-# a floating pane, in the focused pane's folder, with a PATH that has rex,
-# jq and fzf.
+# leader r: pick one of this project's seshi jobs -- its .seshi/ scripts --
+# and run it in its pane through jobs.lua. Enter runs it (restarting it if
+# its pane is busy), asking first for the arguments a script declares in a
+# `# seshi: args=...` line; ctrl-x stops it. Rex's init.lua (jobs_pick) runs
+# this in a floating pane, in the focused pane's folder, with a PATH that
+# has rex, jq and fzf.
 #
 # Until fzf starts, the pane's terminal is in line mode, which turns an
 # early Enter into a newline -- fzf's "down" -- so switch that off first.
@@ -14,14 +14,14 @@ here=$(dirname "$0")
 hold() { printf '%s\n' "$1"; read -r -s -n 1 -p 'Press a key to close.'; exit 0; }
 
 root=$PWD
-while [ "$root" != / ] && [ ! -d "$root/.rex" ]; do root=$(dirname "$root"); done
-[ -d "$root/.rex" ] || hold "No .rex/ folder in $PWD or above, so no jobs to run."
+while [ "$root" != / ] && [ ! -d "$root/.seshi" ]; do root=$(dirname "$root"); done
+[ -d "$root/.seshi" ] || hold "No .seshi/ folder in $PWD or above, so no jobs to run."
 
 sid=$(rex whoami --json | jq -r '.session_id')
 blocks=$(rex api call session.list_blocks "{\"session_id\":\"$sid\"}" 2>/dev/null)
 
-# The arguments a script takes, from its `# rex: args=...` line, if any.
-usage() { sed -n 's/^#[[:space:]]*rex:[[:space:]]*args=//p' "$1" | head -1; }
+# The arguments a script takes, from its `# seshi: args=...` line, if any.
+usage() { sed -n 's/^#[[:space:]]*seshi:[[:space:]]*args=//p' "$1" | head -1; }
 
 # One row per executable script: a dot for its pane (green: running
 # something, gray: at its prompt, hollow: no pane yet), its name and the
@@ -29,7 +29,7 @@ usage() { sed -n 's/^#[[:space:]]*rex:[[:space:]]*args=//p' "$1" | head -1; }
 # 3.2 can't parse a `case` inside $( ... ).
 job_rows() {
   local f name label block fg
-  for f in "$root"/.rex/*; do
+  for f in "$root"/.seshi/*; do
     [ -f "$f" ] && [ -x "$f" ] || continue
     name=${f##*/}
     # Not jobs: the layout file (leader =), and Rex's label for an unnamed
@@ -55,7 +55,7 @@ job_rows() {
   done
 }
 rows=$(job_rows)
-[ -n "$rows" ] || hold "No executable scripts in $root/.rex/."
+[ -n "$rows" ] || hold "No executable scripts in $root/.seshi/."
 
 # The same Monokai fzf colors as tsesh's session picker.
 colors='fg:8,fg+:15:bold,bg+:#3e3d32,hl:6,hl+:6:bold,query:15,prompt:6,pointer:6,marker:5,header:7,info:8,separator:8,scrollbar:8,spinner:6,border:8,gutter:-1'
@@ -72,7 +72,7 @@ stop=false words=
 if [ "$key" = ctrl-x ]; then
   stop=true
 else
-  u=$(usage "$root/.rex/$name")
+  u=$(usage "$root/.seshi/$name")
   if [ -n "$u" ]; then
     stty echo icrnl 2>/dev/null
     read -r -e -p "$name $u: " words || exit 0
@@ -82,4 +82,4 @@ if [ "$stop" = true ]; then echo "Stopping $name..."; else echo "Starting $name 
 args=$(jq -n --arg n "$name" --arg d "$root" --argjson s "$stop" --arg w "$words" \
   '{name: $n, dir: $d, wait: false} + (if $s then {stop: true} else {} end)
    + (if $w != "" then {args: $w} else {} end)')
-msg=$(rex do "$here/task.lua" --args "$args" 2>&1) || hold "$msg"
+msg=$(rex do "$here/jobs.lua" --args "$args" 2>&1) || hold "$msg"

@@ -10,6 +10,12 @@ local home    = os.getenv("HOME")
 local rex_dir = home .. "/Library/Application Support/com.superlogical.rex"
   .. "/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
 
+-- seshi (~/.config/seshi, see its README) holds the layout, jobs and watcher
+-- code; this file binds its keys. require looks beside this file, so point
+-- it there too.
+local seshi_dir = home .. "/.config/seshi"
+package.path = seshi_dir .. "/?.lua;" .. package.path
+
 -- Leader: ctrl+\ then a key, as in tuios. Keys get added as Nathan starts
 -- using them, not all at once. A key sequence, not a key mode: a once mode
 -- stays open after a key it doesn't bind, and its hints panel lists every
@@ -93,7 +99,7 @@ rex.action{
   end,
 }
 rex.bind(leader .. "g", "scratch_toggle")
--- Hiding scratch when it loses focus lives in watch.lua (below).
+-- Hiding scratch when it loses focus lives in seshi/watch.lua (below).
 
 -- Session picker: leader s runs tsesh's picker -- the fzf list `nh open` and
 -- tuios's leader s show, colors and all -- in a floating pane sized like
@@ -162,19 +168,20 @@ rex.action{
 }
 rex.bind(leader .. "s", "session_pick")
 
--- Jobs: leader r picks one of the project's .rex/ scripts (server, tests,
--- build ...) and runs it in the pane labeled with its name, through
--- task.lua; see rex/tasks. The picker opens in the focused pane's folder,
--- so that's the project it lists, and is set up like the session picker.
+-- seshi jobs: leader r picks one of the project's .seshi/ scripts (server,
+-- tests, build ...) and runs it in the pane labeled with its name, through
+-- seshi/jobs.lua; see seshi/jobs-pick. The picker opens in the focused
+-- pane's folder, so that's the project it lists, and is set up like the
+-- session picker.
 rex.action{
-  name        = "task_pick",
+  name        = "jobs_pick",
   title       = "Run a Job…",
-  description = "Picks one of the project's .rex/ scripts and runs it in its pane.",
+  description = "Picks one of the project's .seshi/ scripts and runs it in its pane.",
   run         = function(ctx)
     local cols = window_columns(rex.session.view{})
     local w = cols and math.min(56 / cols, 0.9) or 0.4
     local options = {
-      shell = "none", login = false, command = { home .. "/.config/rex/tasks" },
+      shell = "none", login = false, command = { seshi_dir .. "/jobs-pick" },
       env   = { PATH = pick_path, LANG = "en_US.UTF-8" },
     }
     options.cwd = pane_dir(ctx.block_id)
@@ -186,10 +193,10 @@ rex.action{
     if err then error(err, 0) end
   end,
 }
-rex.bind(leader .. "r", "task_pick")
+rex.bind(leader .. "r", "jobs_pick")
 
--- Master-stack layout, as in tuios: watch.lua keeps every window in shape
--- (see layout.lua). Its order is the master, then the stack. f and b focus
+-- seshi layout, master-stack as in tuios: seshi/watch.lua keeps every
+-- window in shape (see seshi/layout.lua). Its order is the master, then the stack. f and b focus
 -- the next or previous pane in that order, wrapping around. m focuses the
 -- master. M swaps the focused pane with the master; F and B move it one
 -- place forward or back along the order, so B from the first stack spot
@@ -243,14 +250,14 @@ rex.bind(leader .. "shift+m", "layout_promote")
 rex.bind(leader .. "shift+f", "layout_forward")
 rex.bind(leader .. "shift+b", "layout_back")
 
--- = arranges the window as the project's .rex/layout lists (layout.lua's
+-- = arranges the window as the project's .seshi/layout lists (layout.lua's
 -- arrange), opening the panes it's missing, or with no such file just puts
 -- the sizes back. The file is the stack in reading order, one pane a line:
 -- a pane's label (a job's name, say) or - for an unnamed pane; # starts a
 -- comment. The project is found from the focused pane's folder up.
 local function layout_entries(dir)
   while dir do
-    local path = dir .. "/.rex/layout"
+    local path = dir .. "/.seshi/layout"
     local r = rex.exec{ "cat", path }
     if r and r.ok then
       local entries = {}
@@ -266,7 +273,7 @@ local function layout_entries(dir)
 end
 rex.action{
   name = "layout_arrange", title = "Arrange Panes by Layout", category = "Layout",
-  description = "Arranges the window as the project's .rex/layout lists, at the standard sizes.",
+  description = "Arranges the window as the project's .seshi/layout lists, at the standard sizes.",
   run  = function(ctx)
     local entries, root = layout_entries(pane_dir(ctx.block_id))
     layout.arrange(ctx.session_id, entries, root)
@@ -295,13 +302,13 @@ rex.action{
 rex.bind(leader .. "c", "pane_new")
 lead("x", "pane.close")
 
--- Watchers: event handlers only run in a long-lived `rex do` script, so
--- loading this file (re)starts watch.lua, stopping the one from the last
--- load first. `rex config check` runs this too; harmless, the new watcher
--- does the same job.
+-- seshi's watcher: event handlers only run in a long-lived `rex do` script,
+-- so loading this file (re)starts seshi/watch.lua, stopping the one from
+-- the last load first. `rex config check` runs this too; harmless, the new
+-- watcher does the same job.
 do
-  local script = home .. "/.config/rex/watch.lua"
-  local log    = home .. "/Library/Logs/rex-watch.log"
+  local script = seshi_dir .. "/watch.lua"
+  local log    = home .. "/Library/Logs/seshi-watch.log"
   rex.exec{ "pkill", "-f", script }
   rex.exec.start({ "sh", "-c", 'exec "$0" --autostart=false do "$1" --all >>"$2" 2>&1',
     rex_dir .. "/rex", script, log }, { detach = true })

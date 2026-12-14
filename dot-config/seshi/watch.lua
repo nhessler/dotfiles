@@ -1,6 +1,7 @@
--- Long-running helpers for Rex (rex do watch.lua --all). Event handlers only
--- run in a script like this, never in init.lua, so init.lua starts this each
--- time the server loads the config; see the end of init.lua.
+-- seshi's watcher: everything driven by events (rex do watch.lua --all).
+-- Event handlers only run in a script like this, never in Rex's init.lua,
+-- so init.lua starts this each time the server loads the config; see the
+-- end of init.lua. It logs to ~/Library/Logs/seshi-watch.log.
 --
 -- After a session's view or a terminal's size changes, it waits a moment, so
 -- a burst of changes (making a pane and focusing it) is looked at once when

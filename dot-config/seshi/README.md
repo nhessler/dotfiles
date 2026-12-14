@@ -114,16 +114,18 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
 
 ## Status
 
-- **Built, still under Rex names:**
-  - layout: `rex/layout.lua`, `rex/watch.lua`, the bindings in `rex/init.lua`;
-  - jobs: `rex/task.lua`, `rex/tasks`, `fish/conf.d/rex-run.fish`;
-  - pick: `tsesh/`;
-  - scratch: `rex/init.lua`;
-  - agents: leader `A` in `rex/layout.lua`.
+- **Built:**
+  - layout: `layout.lua`, `watch.lua` (its log: `seshi-watch.log`), and
+    the bindings in Rex's `init.lua`;
+  - jobs: `jobs.lua`, `jobs-pick` (leader `r`), `fish/conf.d/seshi-run.fish`;
+  - pick: `tsesh/`, which keeps its name while tuios still uses it;
+  - scratch: in Rex's `init.lua`;
+  - agents: leader `A` in `layout.lua`.
 
-  That code predates the adapter and calls Rex directly.
+  That code predates the adapter and calls Rex directly. Rex's `init.lua`
+  finds these modules through `package.path`.
 - **Next:**
-  1. Rename rex → seshi. `tsesh/` waits, since tuios still uses it.
-  2. Mail, which brings the test runner, the fake multiplexer and the
-     first adapter.
-  3. Move layout and jobs onto the adapter, pinned by tests first.
+  1. Mail, which brings the `seshi` command, the test runner, the fake
+     multiplexer and the first adapter.
+  2. Move layout and jobs onto the adapter, pinned by tests first.
+  3. Split seshi's parts of the rex skill into a seshi skill.

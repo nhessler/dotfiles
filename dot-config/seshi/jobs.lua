@@ -1,18 +1,18 @@
--- A project's jobs: run one of its .rex/ scripts in the pane labeled with
--- its name, and wait for it. Leader r's picker (rex/tasks) and agents both
--- come through here.
+-- seshi jobs: run one of a project's .seshi/ scripts in the pane labeled
+-- with its name, and wait for it. Leader r's picker (seshi/jobs-pick) and
+-- agents both come through here.
 --
---   rex do ~/.config/rex/task.lua name=JOB [args='more words']
---   rex do ~/.config/rex/task.lua name=JOB stop=true
+--   rex do ~/.config/seshi/jobs.lua name=JOB [args='more words']
+--   rex do ~/.config/seshi/jobs.lua name=JOB stop=true
 --
--- Any executable script in the project root's .rex/ is a job, named for its
--- file (kept out of git by the global excludes), except two names: layout
--- is the layout file (leader =; layout.lua's arrange), and shell is what
--- Rex calls an unnamed pane. Agents never create or
--- change one without asking Nathan: this only runs what's there, so a
--- permission rule for task.lua lets an agent run those and nothing else.
--- args are passed to the script quoted, as plain arguments; a script that
--- takes some says so in a line like `# rex: args=[N]` (leader r asks).
+-- Any executable script in the project root's .seshi/ is a job, named for
+-- its file (kept out of git by the global excludes), except two names:
+-- layout is the layout file (leader =; layout.lua's arrange), and shell is
+-- what Rex calls an unnamed pane. Agents never create or change one without
+-- asking Nathan: this only runs what's there, so a permission rule for
+-- jobs.lua lets an agent run those and nothing else. args are passed to the
+-- script quoted, as plain arguments; a script that takes some says so in a
+-- line like `# seshi: args=[N]` (leader r asks).
 --
 -- The project is the nearest folder above dir= (or the calling pane's
 -- folder) with the script. The job runs in the session's pane labeled NAME,
@@ -24,9 +24,9 @@
 -- killed harder than that.
 --
 -- A job is waited on until it finishes, unless it keeps running (a server)
--- and its script says when it's up, in a line like `# rex: ready=port`
--- (a program in its pane listens on a port), `# rex: ready=port:4000`, or
--- `# rex: ready=text:Running` (new text in the pane); then it's left
+-- and its script says when it's up, in a line like `# seshi: ready=port`
+-- (a program in its pane listens on a port), `# seshi: ready=port:4000`, or
+-- `# seshi: ready=text:Running` (new text in the pane); then it's left
 -- running once it's up. wait=false returns once the job is typed (leader
 -- r). timeout=SECONDS limits the wait (300 for a job with ready, none
 -- otherwise).
@@ -38,20 +38,20 @@
 --
 -- How it knows: Rex reads fish's own command marks (OSC 133, which tuios's
 -- `run` uses) but doesn't pass them on to scripts yet. So this leaves the
--- pane a file under ~/.local/state/rex-run/ with the run's number and the
--- line it types; the fish hook (fish/conf.d/rex-run.fish) sees it when that
--- line runs and reports its start and end to Rex.
+-- pane a file under ~/.local/state/seshi/run/ with the run's number and the
+-- line it types; the fish hook (fish/conf.d/seshi-run.fish) sees it when
+-- that line runs and reports its start and end to Rex.
 local term = "com.superlogical.terminal"
 local shells = { fish = true, bash = true, zsh = true, sh = true }
 local args = rex.args or {}
 local name = args.name
 if not (type(name) == "string" and name:match("^[%w_.-]+$")) then
-  error("usage: task.lua name=JOB [args=WORDS] [restart is automatic | stop=true] "
+  error("usage: jobs.lua name=JOB [args=WORDS] [restart is automatic | stop=true] "
     .. "[wait=false] [timeout=SECONDS] [interrupts=2] [dir=FOLDER]", 0)
 end
 if name == "layout" or name == "shell" then
   error(name .. " can't be a job: " .. (name == "layout"
-    and ".rex/layout is the layout file (leader =)" or "shell is Rex's label for an unnamed pane"), 0)
+    and ".seshi/layout is the layout file (leader =)" or "shell is Rex's label for an unnamed pane"), 0)
 end
 
 local function call(block_id, method, a)
@@ -80,25 +80,25 @@ local function executable(path) return (rex.exec{ "test", "-x", path } or {}).ok
 -- fish quoting: single quotes, with \ and ' escaped.
 local function q(s) return "'" .. tostring(s):gsub("\\", "\\\\"):gsub("'", "\\'") .. "'" end
 
--- The project: the nearest folder at or above the start with .rex/NAME.
+-- The project: the nearest folder at or above the start with .seshi/NAME.
 local from = args.dir or (rex.block_id and foreground(rex.block_id).cwd)
 if not from then error("no folder to start from: pass dir=FOLDER", 0) end
 local root = from
-while not exists(root .. "/.rex/" .. name) do
+while not exists(root .. "/.seshi/" .. name) do
   local up = root:match("^(.*)/[^/]*$")
   if not up or up == "" or up == root then
-    error("no .rex/" .. name .. " in " .. from .. " or above. Agents: ask Nathan "
+    error("no .seshi/" .. name .. " in " .. from .. " or above. Agents: ask Nathan "
       .. "before creating one.", 0)
   end
   root = up
 end
-local script = root .. "/.rex/" .. name
+local script = root .. "/.seshi/" .. name
 if not executable(script) then error(script .. " isn't executable (chmod +x)", 0) end
 
--- A job that keeps running says when it's up, in a `# rex: ready=...` line.
+-- A job that keeps running says when it's up, in a `# seshi: ready=...` line.
 local ready
 for line in io.lines(script) do
-  ready = ready or line:match("^#%s*rex:%s*ready=(%S.*)$")
+  ready = ready or line:match("^#%s*seshi:%s*ready=(%S.*)$")
 end
 local want_port = ready and tonumber(ready:match("^port:(%d+)$"))
 local want_text = ready and ready:match("^text:(.+)$")
@@ -117,7 +117,7 @@ if words ~= nil and type(words) ~= "table" then
   words = list
 end
 local function job_line(cwd)
-  local line = ".rex/" .. name
+  local line = ".seshi/" .. name
   for _, w in ipairs(words or {}) do line = line .. " " .. q(w) end
   if cwd ~= root then line = "cd " .. q(root) .. "; and " .. line end
   return line
@@ -138,10 +138,10 @@ local function safely(fn, ...)
   if not ok then finish(1, tostring(err)) end
 end
 
-local function rex_run_record(block_id)
+local function run_record(block_id)
   local ps = call(block_id, "program_status")
   for _, rec in ipairs(ps and ps.records or {}) do
-    if rec.id == "rex-run" then return rec end
+    if rec.id == "seshi-run" then return rec end
   end
 end
 
@@ -183,7 +183,7 @@ if args.wait ~= false and not args.stop then
   -- away; if it's already gone, say so rather than wait for nothing.
   rex.on("terminal.program_status_changed", function(ev, ctx)
     if not job or (ctx.block_id or ev.block_id) ~= job.pane then return end
-    local r = rex_run_record(job.pane)
+    local r = run_record(job.pane)
     local msg = tostring(r and r.msg or "")
     if r and (r.state == "working" or msg:find("^run " .. job.run .. " started")) then job.started = true end
     local n, code = msg:match("^run (%d+) exited (%d+)$")
@@ -216,7 +216,7 @@ local function start(pane)
 
   -- The run's number ties the finish to this job. A pane's last finish can
   -- linger, so never reuse its number (the seed changes once a second).
-  local last = rex_run_record(pane)
+  local last = run_record(pane)
   local previous = last and tostring(last.msg or ""):match("^run (%d+) ")
   math.randomseed(os.time())
   local run = tostring(math.random(1000, 9999))
@@ -235,15 +235,15 @@ local function start(pane)
     rex.after(5, function()
       if not job.started and not job.up then
         finish(125, "the " .. name .. " pane's shell didn't report the start: is it fish, "
-          .. "opened after fish/conf.d/rex-run.fish was in place? (`exec fish` in it loads it)")
+          .. "opened after fish/conf.d/seshi-run.fish was in place? (`exec fish` in it loads it)")
       end
     end)
   end
 
   -- The handoff: the run's number (and "server", so the hook doesn't show a
   -- server as working all day), then the line.
-  rex.exec{ "mkdir", "-p", state .. "/rex-run" }
-  handoff = state .. "/rex-run/" .. pane:gsub("^block:", "")
+  rex.exec{ "mkdir", "-p", state .. "/seshi/run" }
+  handoff = state .. "/seshi/run/" .. pane:gsub("^block:", "")
   local f = assert(io.open(handoff, "w"))
   f:write(run .. (ready and " server" or "") .. "\n" .. line)
   f:close()

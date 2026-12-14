@@ -29,7 +29,7 @@ and the guide disagree, this file wins: it records how Nathan works.
   made up.
 - **One tab per session.** All of a project's panes (agent, server, tests)
   are tiled together in the session's one tab. The guide's recipes open new
-  tabs (`rex window new`, `rex run`); here, split instead (`task.lua` opens
+  tabs (`rex window new`, `rex run`); here, split instead (`jobs.lua` opens
   a job's pane for you): `rex split -b "$REX_BLOCK" --focus=false --cwd "$PWD"`.
 - **Rex can't minimize tiled panes yet**, so a pane you open stays visible.
   That's the point; don't zoom or float it out of the way unless asked.
@@ -37,8 +37,8 @@ and the guide disagree, this file wins: it records how Nathan works.
 ## Pane labels: name the job, not the pane
 
 - A pane gets a label **only when it's a job's pane** (the label is the
-  name of the project's `.rex/` script it runs, see the jobs section, and
-  `task.lua` sets it) **or the project's `.rex/layout` names it** (leader
+  name of the project's `.seshi/` script it runs, see the jobs section, and
+  `jobs.lua` sets it) **or the project's `.seshi/layout` names it** (leader
   `=` sets that). Don't label panes yourself. Rex shows the label in the
   pane header and the tab, and the CLI targets it: `rex capture -b test`.
   An unlabeled pane reports the label `shell`.
@@ -57,51 +57,53 @@ Servers, watchers and test runners run in their labeled pane, **typed into
 its shell** so the shell outlives the process and Nathan can rerun or take
 it over. Never start them as the pane's own program (`--keep-open`,
 `rex run -- cmd`), and never as background Bash. They're the project's
-jobs, run with `task.lua` (below), which does the typing. The panes run
-**fish**: write fish syntax (`$status`, not `$?`).
+jobs, run with seshi's `jobs.lua` (below), which does the typing. The panes
+run **fish**: write fish syntax (`$status`, not `$?`).
 
-### A project's jobs: `.rex/` scripts and `task.lua`
+### A project's jobs: `.seshi/` scripts and `jobs.lua`
 
+seshi is Nathan's layer on top of Rex (layout, jobs, the session picker,
+scratch, and agent mail to come); `~/.config/seshi/README.md` describes it.
 Servers, test runs and builds run from the project's own scripts in
-`.rex/`, local and ignored by git everywhere. Any executable script there is
-a job named for its file, and runs in the session's pane labeled with that
-name. `~/.config/rex/task.lua` runs one, opening its pane if needed, and
-waits (say the project has `.rex/test` and `.rex/web`):
+`.seshi/`, local and ignored by git everywhere. Any executable script there
+is a job named for its file, and runs in the session's pane labeled with
+that name. `~/.config/seshi/jobs.lua` runs one, opening its pane if needed,
+and waits (say the project has `.seshi/test` and `.seshi/web`):
 
 ```sh
-rex do ~/.config/rex/task.lua name=test                       # exits with its status
-rex do ~/.config/rex/task.lua name=test args='test/foo_test.exs'
-rex do ~/.config/rex/task.lua name=web                        # (re)starts it, returns once it's up
-rex do ~/.config/rex/task.lua name=web stop=true
+rex do ~/.config/seshi/jobs.lua name=test                     # exits with its status
+rex do ~/.config/seshi/jobs.lua name=test args='test/foo_test.exs'
+rex do ~/.config/seshi/jobs.lua name=web                      # (re)starts it, returns once it's up
+rex do ~/.config/seshi/jobs.lua name=web stop=true
 rex capture -b test --trim | tail -40                         # then read the output
 ```
 
-- **Never create or change anything in `.rex/` without asking Nathan
+- **Never create or change anything in `.seshi/` without asking Nathan
   first**, a script or the layout file. The scripts are the boundary:
-  `task.lua` only runs what's there, which is why it's safe to allow. If a
+  `jobs.lua` only runs what's there, which is why it's safe to allow. If a
   job is missing, it says so; ask him.
-- **Run jobs through `task.lua`, not by typing into panes** (`rex send`), and
-  ad-hoc commands with your own Bash tool, so his guards see them.
+- **Run jobs through `jobs.lua`, not by typing into panes** (`rex send`),
+  and ad-hoc commands with your own Bash tool, so his guards see them.
 - **A busy pane is restarted**: Ctrl-C, then the shell's prompt, then the
   job. Phoenix (Erlang's VM, `mix phx.server`, iex) needs Ctrl-C twice --
-  the first only opens its break menu -- and `task.lua` sends two to a pane
+  the first only opens its break menu -- and `jobs.lua` sends two to a pane
   running beam. `interrupts=2` forces two elsewhere.
 - **A job that keeps running says when it's up** in its script:
-  `# rex: ready=port` (any port opens in its pane), `# rex:
-  ready=port:4000`, or `# rex: ready=text:Running`. `task.lua` returns
+  `# seshi: ready=port` (any port opens in its pane), `# seshi:
+  ready=port:4000`, or `# seshi: ready=text:Running`. `jobs.lua` returns
   once it's up, or with its exit status if it dies first. Jobs without that
   line are waited on until they finish.
 - **Exit 125: the pane's shell never reported the start.** It isn't fish,
-  or it was opened before `fish/conf.d/rex-run.fish` existed: `exec fish`
+  or it was opened before `fish/conf.d/seshi-run.fish` existed: `exec fish`
   in it. 124 is your timeout (the job keeps running); 126 means it
   finished but Rex dropped its status before it was read.
 - **Give the Bash call a longer timeout than the job.** The Bash tool stops
   waiting at its own limit (default 2 minutes).
-- **A script that takes arguments declares them** in a line like `# rex:
+- **A script that takes arguments declares them** in a line like `# seshi:
   args=[N]`; leader `r` shows it and asks for them. Pass them with `args=`.
 - Nathan runs the same jobs with leader `r` (Enter runs or restarts, ctrl-x
   stops).
-- **`.rex/layout` isn't a job**: it's a plain file listing the window's
+- **`.seshi/layout` isn't a job**: it's a plain file listing the window's
   stack in reading order, a pane label (a job's name, say) or `-` for an
   unlabeled pane on each line. Leader `=` arranges the window by it,
   opening missing panes without starting their jobs. So `layout` and

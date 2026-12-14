@@ -1,9 +1,9 @@
--- Master-stack layout for Rex windows, as tuios's: one master pane and a
--- stack of the rest. watch.lua keeps every window in shape (tend); init.lua's
--- leader m focuses the master (focus_master), f and b walk the order
--- (focus_step), M, F and B reorder it (reorder), A promotes agents
--- (promote_agent), and = arranges the window as the project's .rex/layout
--- lists (arrange).
+-- seshi layout: the master-stack layout for Rex windows, as tuios's: one
+-- master pane and a stack of the rest. watch.lua keeps every window in
+-- shape (tend); Rex's init.lua binds leader m to focus the master
+-- (focus_master), f and b to walk the order (focus_step), M, F and B to
+-- reorder it (reorder), A to promote agents (promote_agent), and = to
+-- arrange the window as the project's .seshi/layout lists (arrange).
 --
 --   1 pane                       left alone
 --   2 panes                      master right at 60%
