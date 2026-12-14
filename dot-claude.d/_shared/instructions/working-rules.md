@@ -51,9 +51,10 @@ none should block another.
 - Never kill or close another session's browser.
 - If the browser is ever locked anyway ("The browser is already running"),
   find the owner with `ps`: Chrome's parent is chrome-devtools-mcp, and its
-  parent is the `claude` session. In tuios, ask that agent to let it go
-  with `tuios ask-agent` (see the tuios skill). Rex has no agent mail yet,
-  so there don't type into the other agent's pane. Either way, tell Nathan.
+  parent is the `claude` session. Ask that agent to let it go: in tuios
+  with `tuios ask-agent` (see the tuios skill), in Rex with `seshi mail
+  ask` (see the rex skill). Never type into its pane yourself. Either way,
+  tell Nathan.
 
 ## Say clearly what you're testing
 

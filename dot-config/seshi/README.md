@@ -117,19 +117,26 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
 ## Status
 
 - **Built:**
+  - the `seshi` command (`bin/seshi`, through `main.lua` and `cli.lua`),
+    the Rex adapter (`adapters/rex.lua`), and `seshi test` with its fake
+    multiplexer (`test/`);
   - layout: `layout.lua`, `watch.lua` (its log: `seshi-watch.log`), and
     the bindings in Rex's `init.lua`;
   - jobs: `jobs.lua`, `jobs-pick` (leader `r`), `fish/conf.d/seshi-run.fish`;
   - pick: `pick.lua` (`seshi pick`), behind leader `s l n p` and the
     picker in `tsesh/`, which keeps its name while tuios still uses it;
   - scratch: in Rex's `init.lua`;
-  - agents: leader `A` in `layout.lua`.
+  - agents: `agents.lua` and `harness.lua` (`seshi agents`), and leader
+    `A` in `layout.lua`;
+  - mail: `mail.lua` and `mailbox.lua` (`seshi mail ask`, `read` and
+    `reply`). Claude Code's harness entry is measured against real
+    captures; Codex's and Gemini's are guesses until they're seen in Rex.
 
-  Apart from `pick.lua`, that code predates the adapter and calls Rex
-  directly. Rex's `init.lua`
-  finds these modules through `package.path`.
+  Layout, jobs, scratch, leader `A` and the picker's shell scripts predate
+  the adapter and call Rex directly. Rex's `init.lua` finds the modules
+  through `package.path`.
 - **Next:**
-  1. Mail, which brings the `seshi` command, the test runner, the fake
-     multiplexer and the first adapter.
+  1. Mail's queue (a next task for a busy agent, delivered once it's at
+     rest), notes, and the watcher's wake line.
   2. Move layout and jobs onto the adapter, pinned by tests first.
   3. Split seshi's parts of the rex skill into a seshi skill.
