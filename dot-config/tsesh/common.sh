@@ -15,7 +15,8 @@
 state="${XDG_STATE_HOME:-$HOME/.local/state}/tsesh"
 mkdir -p "$state"
 
-here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# In Rex, seshi lists the sessions and switches them (seshi/pick.lua).
+seshi="$HOME/.config/seshi/bin/seshi"
 
 # The multiplexer to drive, by the same rule as nh's _nh_mux: tuios in a tuios
 # pane (TUIOS_ENV wins, since a tuios pane nested in Rex inherits REX_BLOCK),
@@ -88,8 +89,8 @@ projects() {
   }'
 }
 
-# Open sessions, most recent first. Rex keeps no recency, so there it's
-# sidebar order.
+# Open sessions: in tuios most recent first, in Rex in sidebar order (the
+# picker's order there comes from session_status).
 sessions() {
   if [ "$mux" = rex ]; then
     rex api call session.list 2>/dev/null | jq -r '.sessions[].label'
@@ -111,10 +112,11 @@ current_session() {
 
 # Open sessions, most recent first, as name<TAB>status: the most urgent state
 # of the session's agents -- need (blocked on a question, or errored), wait
-# (idle or done: waiting for your next message), work, or none.
+# (idle or done: waiting for your next message), work, or none. Rex keeps
+# no recency, so there it's seshi's record of the sessions you left.
 session_status() {
   if [ "$mux" = rex ]; then
-    rex do "$here/rex-status.lua" 2>/dev/null
+    "$seshi" pick list 2>/dev/null
     return
   fi
   tuios ls --json 2>/dev/null | jq -r '
@@ -227,7 +229,10 @@ rex_client() {
 # Show session $1 (creating it in folder $2 if it doesn't exist; a $1 of "+"
 # always creates a new one, see new_session_name). Inside tuios -- $3 is the
 # session on screen -- the client showing $3 switches in place; outside,
-# this attaches (and so replaces this process). In Rex the app switches to it.
+# this attaches (and so replaces this process). In Rex the app switches to
+# it through seshi, which notes the session being left -- the pane in
+# SESHI_FROM, which Rex's leader s passes, else this terminal -- and lands on
+# the pane left there, or its master. SESHI_CLIENT is the app to switch.
 go_to() {
   [ "$1" = + ] && set -- "$(new_session_name)" "$2" "$3"
   if [ "$mux" = rex ]; then
@@ -238,12 +243,8 @@ go_to() {
       id=$(rex new "$1" ${2:+--cwd "$2"} --json | jq -r '.session_id // empty')
       [ -n "$id" ] || return 1
     fi
-    client=$(rex_client)
-    if [ -z "$client" ]; then
-      echo "tsesh: no Rex app is connected to switch to $1" >&2
-      return 1
-    fi
-    rex do -C "$client" session.select session_id="$id" >/dev/null
+    client=${SESHI_CLIENT:-$(rex_client)}
+    "$seshi" pick go "$id" ${SESHI_FROM:+--from "$SESHI_FROM"} ${client:+--client "$client"}
   elif [ -n "$3" ]; then
     tuios switch-session -s "$3" --create ${2:+--cwd "$2"} "$1"
   else

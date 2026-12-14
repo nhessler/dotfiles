@@ -39,6 +39,46 @@ function A.new(rex)
     return out
   end
 
+  -- A session's windows, as { active = window ID, list = { { id, focused,
+  -- tiled } } }, where tiled is the window's tiled panes in tree order as
+  -- { id, rect } and rect is { x, y, w, h } in fractions of the window.
+  local function leaves(node, out)
+    if node and node.block_id then
+      out[#out + 1] = { id = node.block_id, rect = node.rect }
+    elseif node and node.split then
+      leaves(node.split.before, out)
+      leaves(node.split.after, out)
+    end
+    return out
+  end
+  function m.windows(sid)
+    local v = rex.call("session.view", { session_id = sid }) or {}
+    local out = { active = v.active_window_id, list = {} }
+    for _, w in ipairs(v.windows or {}) do
+      local tiled = {}
+      for _, layer in ipairs(w.layers or {}) do
+        if layer.kind == "tiled" then tiled = leaves(layer.layout, {}) end
+      end
+      out.list[#out.list + 1] = { id = w.window_id, focused = w.focused_block_id, tiled = tiled }
+    end
+    return out
+  end
+  -- Focus a pane in a session, on the server; the app shows it once it
+  -- shows that session.
+  function m.focus(sid, block_id)
+    return rex.call("session.focus_block", { session_id = sid, block_id = block_id })
+  end
+  -- Show a session in the app: the client given, else the first app.
+  function m.show(sid, client)
+    if not client then
+      local r = rex.call("client.list", { kinds = { "app" } }) or {}
+      client = r.clients and r.clients[1] and r.clients[1].client_id
+    end
+    if not client then return nil, "no Rex app is connected" end
+    return rex.call("client.perform", { client_id = client, action = "session.select",
+      args = { session_id = sid } })
+  end
+
   function m.status(p) local r = bcall(p, "program_status"); return r and r.records or {} end
   function m.title(p) local r = bcall(p, "title"); return r and r.title end
   -- The screen and scrollback: styled (escape sequences kept) or plain.

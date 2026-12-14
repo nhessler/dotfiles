@@ -43,6 +43,28 @@ function F.new()
   end
   function f.caller() return f.me end
 
+  -- w: id, session, active, focused, panes (tiled, in tree order, as
+  -- { id, rect }). focus and show are recorded in focused and shown.
+  local windows = {}
+  f.focused, f.shown = {}, {}
+  function f.add_window(w) windows[#windows + 1] = w; return w end
+  function f.windows(sid)
+    local out = { list = {} }
+    for _, w in ipairs(windows) do
+      if w.session == sid then
+        out.list[#out.list + 1] = { id = w.id, focused = w.focused, tiled = w.panes or {} }
+        if w.active then out.active = w.id end
+      end
+    end
+    return out
+  end
+  function f.focus(sid, block) f.focused[#f.focused + 1] = { session = sid, block = block }; return true end
+  function f.show(sid, client)
+    if f.no_app then return nil, "no Rex app is connected" end
+    f.shown[#f.shown + 1] = { session = sid, client = client }
+    return true
+  end
+
   local function add_timer(s, fn, every)
     local t = { at = f.clock + s, every = every and s, fn = fn }
     function t:cancel() self.cancelled = true end

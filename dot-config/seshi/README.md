@@ -14,7 +14,7 @@ and others) can follow: everything that knows Rex sits in one adapter.
 | Component | What it does | Used from |
 |---|---|---|
 | **layout** | Where panes go. The tiled master stack, a project's `.seshi/layout` (its panes in order), and floating panes: their size, hiding when focus leaves, minimize and restore. | the watcher; leader `m M f b F B c x =` |
-| **pick** | The session picker, one session per project. | leader `s`; `nh open` |
+| **pick** | The session picker, one session per project, and switching sessions: back to the last one, next and previous. A switch lands on the pane you left there, else the master, and the picker lists sessions most recent first. | leader `s l n p`; `nh open`; `seshi pick` |
 | **scratch** | A scratch shell in a float that toggles. | leader `g` |
 | **jobs** | A project's `.seshi/` scripts, each run in the pane labeled with its name. | leader `r`; `seshi run`, `seshi stop` |
 | **agents** | Finds the panes running agents, which harness each one is, and its state. | leader `A`; `seshi agents` |
@@ -68,8 +68,10 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
   local and ignored by git everywhere (the global excludes). `layout` and
   `shell` (Rex's label for an unnamed pane) can't be job names.
 - **`$XDG_STATE_HOME/seshi`** (by default `~/.local/state/seshi`): mail,
-  and anything else seshi keeps between runs.
-- **Log:** `~/Library/Logs/seshi-watch.log`, the watcher's.
+  `visits` (the sessions you left, most recent first, each with the pane
+  you were on), and anything else seshi keeps between runs.
+- **Log:** `~/Library/Logs/seshi-watch.log`, the watcher's, and the
+  errors of `seshi pick` when a key runs it.
 
 ## Mail
 
@@ -118,11 +120,13 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
   - layout: `layout.lua`, `watch.lua` (its log: `seshi-watch.log`), and
     the bindings in Rex's `init.lua`;
   - jobs: `jobs.lua`, `jobs-pick` (leader `r`), `fish/conf.d/seshi-run.fish`;
-  - pick: `tsesh/`, which keeps its name while tuios still uses it;
+  - pick: `pick.lua` (`seshi pick`), behind leader `s l n p` and the
+    picker in `tsesh/`, which keeps its name while tuios still uses it;
   - scratch: in Rex's `init.lua`;
   - agents: leader `A` in `layout.lua`.
 
-  That code predates the adapter and calls Rex directly. Rex's `init.lua`
+  Apart from `pick.lua`, that code predates the adapter and calls Rex
+  directly. Rex's `init.lua`
   finds these modules through `package.path`.
 - **Next:**
   1. Mail, which brings the `seshi` command, the test runner, the fake

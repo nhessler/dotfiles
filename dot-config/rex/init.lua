@@ -43,17 +43,8 @@ local function lead(key, action)
   rex.bind(leader .. key, "leader_do", { action = action })
 end
 
--- Emacs-style movement: n/p next/previous session (in sidebar order). f/b,
--- forward/back a pane, are with the layout below.
-lead("n", "session.next")
-lead("p", "session.previous")
-
 lead("z", "pane.zoom")
 lead("k", "client.palette.toggle")
-
--- Last session. Rex has no session toggle; Navigate Back returns to the pane
--- you were in before, in any tab or session, like a browser's back button.
-lead("l", "client.navigate.back")
 
 -- Scratch: a floating shell labeled "scratch", one per session, made on
 -- first use in the focused pane's directory. g shows and focuses it, and
@@ -139,7 +130,7 @@ rex.action{
   name        = "session_pick",
   title       = "Switch Session or Project…",
   description = "Opens the session picker that nh open shows, in a floating pane.",
-  run         = function()
+  run         = function(ctx)
     local view = rex.session.view{}
     local cols = window_columns(view)
     local w = cols and math.min(pick_columns / cols, 0.9) or 0.4
@@ -158,6 +149,9 @@ rex.action{
             PATH          = pick_path,
             LANG          = "en_US.UTF-8",
             TSESH_CURRENT = view and view.label,
+            -- For `seshi pick go` (below): the pane being left, and this app.
+            SESHI_FROM    = ctx.block_id,
+            SESHI_CLIENT  = ctx.client_id,
           },
         },
       } },
@@ -167,6 +161,34 @@ rex.action{
   end,
 }
 rex.bind(leader .. "s", "session_pick")
+
+-- Every switch by key -- s above; l, the session you were in last; n and
+-- p, the next and previous in sidebar order (as f and b are for panes) --
+-- goes through `seshi pick` (seshi/pick.lua). It notes the session you're
+-- leaving and the pane you were on, which is what l and the picker's
+-- recency order come from, and lands you on the pane you left in the next
+-- session, or else its master. Rex's own Navigate Back and Next Session
+-- don't do either. It runs in the background, so the key returns at once,
+-- and asks this app to show the session; its errors go to the watcher's log.
+local seshi     = seshi_dir .. "/bin/seshi"
+local seshi_log = home .. "/Library/Logs/seshi-watch.log"
+rex.action{
+  name        = "session_go",
+  title       = "Go to Session",
+  description = "Goes to the last, next or previous session, landing on the pane you left there.",
+  category    = "Session",
+  args        = { to = "string" },
+  run         = function(ctx, args)
+    local cmd = { "sh", "-c", 'export PATH="$1"; log=$2; shift 2; exec "$@" 2>>"$log"',
+      "sh", pick_path, seshi_log, seshi, "pick", args.to }
+    if ctx.block_id then cmd[#cmd + 1] = "--from"; cmd[#cmd + 1] = ctx.block_id end
+    if ctx.client_id then cmd[#cmd + 1] = "--client"; cmd[#cmd + 1] = ctx.client_id end
+    rex.exec.start(cmd, { detach = true })
+  end,
+}
+rex.bind(leader .. "l", "session_go", { to = "back" })
+rex.bind(leader .. "n", "session_go", { to = "next" })
+rex.bind(leader .. "p", "session_go", { to = "prev" })
 
 -- seshi jobs: leader r picks one of the project's .seshi/ scripts (server,
 -- tests, build ...) and runs it in the pane labeled with its name, through

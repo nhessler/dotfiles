@@ -115,6 +115,11 @@ local function read_shape(panes)
   end
 end
 
+-- A window's tiled panes ({ id, rect }) in layout order, master first, or
+-- nil when they aren't in one of its shapes. It touches no multiplexer, so
+-- seshi's pick uses it to find a session's master.
+function M.order(panes) return (read_shape(panes)) end
+
 -- Arrange panes in order, as shape: every stack pane is moved beside the
 -- master or the pane above it, which leaves nothing of the old tree.
 local function build(sid, order, shape)
