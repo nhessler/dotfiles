@@ -17,7 +17,8 @@ if [ "${1-}" = test ]; then
   script=$root/test/run.lua
   shift
 fi
-args=$(jq -n --arg root "$root" '{root: $root, argv: $ARGS.positional}' --args "$@") || exit 1
+# The -- keeps jq from reading an argument such as --from as its own option.
+args=$(jq -n --arg root "$root" '{root: $root, argv: $ARGS.positional}' --args -- "$@") || exit 1
 
 # rex do notes its timers and handlers on stderr; that's noise here.
 rex do "$script" --args "$args" 2> >(grep -v -E '^(running|listening): .*Ctrl-C to stop$' >&2)
