@@ -18,7 +18,9 @@ for _, s in ipairs(rex.call("session.list", {}).sessions or {}) do
   local worst = 0
   for _, b in ipairs(rex.call("session.list_blocks", { session_id = s.session_id }).blocks or {}) do
     if b.flavor and b.flavor:find(term, 1, true) == 1 then
-      local ok, ps = pcall(rex.block.call, term, "program_status", { block_id = b.block_id })
+      -- A block call goes to the caller's own session unless it names one.
+      local ok, ps = pcall(rex.block.call, term, "program_status",
+        { session_id = s.session_id, block_id = b.block_id })
       for _, r in ipairs(ok and ps and ps.records or {}) do
         local n = shells[r.effective_app or r.app] and 0 or (rank[r.state] or 0)
         if n > worst then worst = n end
