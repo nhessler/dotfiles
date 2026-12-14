@@ -127,8 +127,10 @@ local function nanoleafAnyOn(callback)
     if light.token then
       hs.http.asyncGet(nanoleafURL(light, "/state/on"), nil, function(status, body)
         if status == 200 then
+          -- The API docs show {"value": true}, but these lights (NL72K4,
+          -- firmware 5.2.59) answer {"on": {"value": true}}. Take either.
           local ok, state = pcall(hs.json.decode, body)
-          if ok and state and state.value then anyOn = true end
+          if ok and state and (state.value or (state.on and state.on.value)) then anyOn = true end
         end
         pending = pending - 1
         if pending == 0 then callback(anyOn) end
