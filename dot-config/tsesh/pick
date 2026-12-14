@@ -19,13 +19,22 @@ stty -icrnl -echo 2>/dev/null
 # it; asking Rex takes a round trip). --no-clear: fzf leaves the list on
 # screen when it exits, so the pane keeps showing it while go_to switches,
 # instead of flashing a blank terminal; the pane closes when this ends.
+# Staying put: in Rex, focus the pane leader s was pressed in (SESHI_FROM)
+# before this one closes. A floating pane that closes with focus hands it
+# to a pane of Rex's choosing, not the one you came from.
+stay() {
+  [ -n "${SESHI_FROM:-}" ] && rex block focus "$SESHI_FROM" >/dev/null 2>&1
+  exit 0
+}
+
 current=${TSESH_CURRENT:-$(current_session)}
-target=$(choose "$current" --no-clear) || exit 0
+target=$(choose "$current" --no-clear) || stay
 IFS=$'\t' read -r name dir <<<"$target"
-if [ "$name" = "$current" ]; then exit 0; fi
+if [ "$name" = "$current" ]; then stay; fi
 err=$(go_to "$name" "$dir" "$current" 2>&1 >/dev/null) && exit 0
 
 # Keep the pane up long enough to read why, off fzf's screen.
 tput rmcup 2>/dev/null
 printf '%s\n' "$err"
 read -r -s -n 1 -p 'Press a key to close.'
+stay
