@@ -5,7 +5,8 @@
 --
 -- After a session's view or a terminal's size changes, it waits a moment, so
 -- a burst of changes (making a pane and focusing it) is looked at once when
--- it has settled, then tends every window of that session.
+-- it has settled, then tends every window of that session. And every half
+-- second it delivers the notes agents leave each other (mail.lua's courier).
 
 -- A script's connection can only call into sessions it's attached to (Rex
 -- 1.0); this attaches it to all of them without joining any.
@@ -53,6 +54,22 @@ end
 rex.on("session_view_changed", soon)
 -- The window's width changing resizes its terminals but not the view.
 rex.on("terminal.size_changed", soon)
+
+-- Mail: deliver the notes agents leave each other (mail.lua's courier),
+-- through the Rex adapter. Its errors are logged, once until they change,
+-- and never stop the watcher.
+local mail = require("mail")
+local mux = require("adapters.rex").new(rex)
+local last_err
+local function log_once(e)
+  if e ~= last_err then last_err = e; print("mail: " .. e) end
+end
+mux.on_error = log_once
+local deliver = mail.courier(mux)
+rex.every(mail.defaults.poll, function()
+  local ok, err = pcall(deliver)
+  if ok then last_err = nil else log_once(tostring(err)) end
+end)
 
 -- Look at every session once now, so each window's layout has a memory
 -- (which pane is the master) before its first change.

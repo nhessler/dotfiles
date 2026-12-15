@@ -14,6 +14,9 @@ function F.new()
   -- p: id, session, label, title, app, state, screen (styled), text (plain)
   function f.add_pane(p) panes[#panes + 1] = p; return p end
   function f.pane(id) for _, p in ipairs(panes) do if p.id == id then return p end end end
+  function f.remove_pane(id)
+    for i, p in ipairs(panes) do if p.id == id then table.remove(panes, i); return end end
+  end
 
   function f.sessions() return sessions end
   function f.panes(sid)
@@ -23,13 +26,14 @@ function F.new()
     end
     return out
   end
+  -- A closed pane, like one that runs no agent, has no records.
   function f.status(p)
     local q = f.pane(p.id)
-    if not q.app then return {} end
+    if not (q and q.app) then return {} end
     return { { app = q.app, effective_app = q.app, state = q.state or "idle" } }
   end
-  function f.title(p) return f.pane(p.id).title end
-  function f.screen(p, styled) local q = f.pane(p.id); return (styled and q.screen or q.text) or "" end
+  function f.title(p) return (f.pane(p.id) or {}).title end
+  function f.screen(p, styled) local q = f.pane(p.id) or {}; return (styled and q.screen or q.text) or "" end
   function f.paste(p, text)
     local q = f.pane(p.id)
     q.pasted = (q.pasted or "") .. text

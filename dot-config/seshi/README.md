@@ -18,7 +18,7 @@ and others) can follow: everything that knows Rex sits in one adapter.
 | **scratch** | A scratch shell in a float that toggles. | leader `g` |
 | **jobs** | A project's `.seshi/` scripts, each run in the pane labeled with its name. | leader `r`; `seshi run`, `seshi stop` |
 | **agents** | Finds the panes running agents, which harness each one is, and its state. | leader `A`; `seshi agents` |
-| **mail** | Agents messaging agents: ask and reply, queue a next task, leave notes. The board shows Nathan the mail in flight in every session. | `seshi mail`; leader `i` (the board) |
+| **mail** | Agents messaging agents: ask and wait for the answer, or leave a note (news, or a next task) and move on. The board shows Nathan the mail in flight in every session. | `seshi mail`; leader `i` (the board) |
 
 pick and scratch run inside floats that layout provides, and so does jobs'
 picker.
@@ -47,7 +47,7 @@ storage      .seshi/ in each project                       $XDG_STATE_HOME/seshi
 3. **Agents and scripts use one command, `seshi`.** They never `rex do` a
    seshi script directly.
 4. **One watcher handles everything driven by events:** tending the
-   layout, delivering mail, the queue. No second background process.
+   layout, delivering notes. No second background process.
 5. **Front ends stay thin.** Key bindings (in Rex's `init.lua`) and the fzf
    pickers call into components and hold no logic of their own.
 6. **Each component keeps its opinions in one defaults table:** sizes,
@@ -69,7 +69,8 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
   `shell` (Rex's label for an unnamed pane) can't be job names.
 - **`$XDG_STATE_HOME/seshi`** (by default `~/.local/state/seshi`): mail
   (a file per message, beside it its answer and when Nathan viewed it, and
-  `swept`, when the last sweep ran), `visits` (the sessions you left, most
+  `swept`, when the last sweep ran, and `new`, there when a note is waiting
+  for the watcher to pick it up), `visits` (the sessions you left, most
   recent first, each with the pane you were on), and anything else seshi
   keeps between runs.
 - **Log:** `~/Library/Logs/seshi-watch.log`, the watcher's, and the
@@ -79,6 +80,13 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
 
 - Mail moves only between agents. There's no inbox for the person: each
   agent already talks to Nathan in its own pane.
+- **An ask is a call; a note is a cast.** `seshi mail ask` waits for the
+  answer. `seshi mail note` leaves a note and returns at once, for news or
+  a next task that needs no answer, and the note takes no reply. seshi's
+  watcher delivers it once its agent is at rest, however long that takes,
+  one note per agent at a time, oldest first. A note ends up read, "not
+  read" (the agent went back to rest without reading it), stalled (it
+  never started), or "agent gone" (its pane closed first).
 - **The board** (leader `i`) lets Nathan watch it, and only watch: the
   mail between agents in every session, newest first. Tab steps through
   all of it, then each agent's mail (sent and received), in the order the
@@ -103,6 +111,8 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
   [seshi] A question from another agent, not from Nathan. Read it with: seshi mail read 7f3a
   ```
 
+  For a note, the line starts `[seshi] A note from another agent`.
+
   The message itself arrives as the output of that command, under a header
   that names the sender and says it carries none of Nathan's permissions.
   A reply reaches the asker as the output of its own `seshi mail ask`.
@@ -110,9 +120,9 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
   done), never while it waits on its person (blocked), and only when its
   input box reads empty by its harness's rule. Faint or gray text counts as
   empty, and a harness with no rule gets a longer rest instead. After
-  typing, the agent has 5 seconds to start working, or the sender hears it
-  stalled. A message held too long is reported back to its sender. A draft
-  is never cleared.
+  typing, the agent has 5 seconds to start working, or the message is
+  marked stalled. An ask held too long is reported back to its sender; a
+  note waits. A draft is never cleared.
 - **The sender is a claim.** seshi fills it in from the calling pane, but
   Rex can't prove who called.
 - Borrowed from tuios (MIT): the delivery rules and the prompt-box
@@ -147,8 +157,8 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
   - scratch: in Rex's `init.lua`;
   - agents: `agents.lua` and `harness.lua` (`seshi agents`), and leader
     `A` in `layout.lua`;
-  - mail: `mail.lua` and `mailbox.lua` (`seshi mail ask`, `read` and
-    `reply`), and the board (`seshi mail board`, `show` and `seen`, behind
+  - mail: `mail.lua` and `mailbox.lua` (`seshi mail ask`, `note`, `read`
+    and `reply`; the watcher delivers notes), and the board (`seshi mail board`, `show` and `seen`, behind
     `mail-board` and leader `i`). Claude Code's harness entry is measured
     against real captures; Codex's and Gemini's are guesses until they're
     seen in Rex.
@@ -157,7 +167,5 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
   the adapter and call Rex directly. Rex's `init.lua` finds the modules
   through `package.path`.
 - **Next:**
-  1. Mail's queue (a next task for a busy agent, delivered once it's at
-     rest), notes, and the watcher's wake line.
-  2. Move layout and jobs onto the adapter, pinned by tests first.
-  3. Split seshi's parts of the rex skill into a seshi skill.
+  1. Move layout and jobs onto the adapter, pinned by tests first.
+  2. Split seshi's parts of the rex skill into a seshi skill.

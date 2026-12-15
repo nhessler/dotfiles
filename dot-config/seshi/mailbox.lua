@@ -4,7 +4,8 @@
 -- the asker last checked in, so a reply knows whether anyone is waiting)
 -- and ID.seen (when Nathan viewed it on the board). Each is its own file,
 -- so a writer never overwrites another's change. swept holds when the
--- last sweep ran.
+-- last sweep ran, and new is there when a note has been left since the
+-- watcher last looked.
 local M = {}
 
 M.defaults = {
@@ -141,6 +142,15 @@ function M.all(mux)
     if msg then out[#out + 1] = msg end
   end
   return out
+end
+
+-- A new note: seshi mail note flags it, and the watcher takes the flag,
+-- then lists the mail (so a note flagged meanwhile is listed next time).
+function M.flag_new(mux) mux.fs.write(path(mux, "new"), tostring(mux.time())) end
+function M.take_new(mux)
+  if not mux.fs.read(path(mux, "new")) then return false end
+  mux.fs.remove(path(mux, "new"))
+  return true
 end
 
 -- Only one message is typed into a pane at a time.

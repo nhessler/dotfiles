@@ -99,11 +99,15 @@ function A.new(rex)
   function m.caller() return rex.block_id or os.getenv("REX_BLOCK") end
 
   -- Rex prints a timer's error and carries on, and a script whose last
-  -- timer dies ends with 0; fail loudly instead.
+  -- timer dies ends with 0; fail loudly instead. The watcher, which must
+  -- keep going, sets on_error to log it.
   local function guard(fn)
     return function(...)
       local ok, err = pcall(fn, ...)
-      if not ok then io.stderr:write("seshi: " .. tostring(err) .. "\n"); rex.stop(1) end
+      if ok then return end
+      if m.on_error then return m.on_error(tostring(err)) end
+      io.stderr:write("seshi: " .. tostring(err) .. "\n")
+      rex.stop(1)
     end
   end
   function m.every(s, fn) return rex.every(s, guard(fn)) end

@@ -8,8 +8,10 @@ local M = {}
 M.usage = [[usage:
   seshi agents                    the agents in every session: ID, harness, state, title
   seshi mail ask WHO 'question'   ask another agent and wait for its answer
+  seshi mail note WHO 'text'      leave another agent a note and move on: it's typed
+                                  in once that agent is at rest, and takes no reply
   seshi mail read ID              show a message sent to you
-  seshi mail reply ID 'answer'    answer one
+  seshi mail reply ID 'answer'    answer a question
   seshi mail show ID              a message and its answer, and whether Nathan viewed it
   seshi mail seen ID              note that Nathan viewed it (the board does this)
   seshi mail board                the mail between agents (for leader i): the filter shown
@@ -88,6 +90,8 @@ function M.run(mux, argv)
     return finish(mux, 0, agents.format(agents.list(mux), mux.caller()))
   elseif cmd == "mail" and sub == "ask" and #argv == 4 then
     return mail.ask(mux, argv[3], argv[4], function(code, text) finish(mux, code, text) end)
+  elseif cmd == "mail" and sub == "note" and #argv == 4 then
+    return finish(mux, mail.note(mux, argv[3], argv[4]))
   elseif cmd == "mail" and sub == "read" and #argv == 3 then
     return finish(mux, mail.read(mux, argv[3]))
   elseif cmd == "mail" and sub == "reply" and #argv == 4 then
