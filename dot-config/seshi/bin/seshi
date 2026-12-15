@@ -18,11 +18,12 @@ if [ "${1-}" = test ]; then
   shift
 fi
 # The Lua runs inside Rex, so it can't see whether this prints to a
-# terminal; color says so (test's colored dots, say).
+# terminal, or where it was run from; color and cwd say so (test's colored
+# dots, and its paths to a failing line).
 if [ -t 1 ]; then color=true; else color=false; fi
 # The -- keeps jq from reading an argument such as --from as its own option.
-args=$(jq -n --arg root "$root" --argjson color "$color" \
-  '{root: $root, color: $color, argv: $ARGS.positional}' --args -- "$@") || exit 1
+args=$(jq -n --arg root "$root" --arg cwd "$PWD" --argjson color "$color" \
+  '{root: $root, cwd: $cwd, color: $color, argv: $ARGS.positional}' --args -- "$@") || exit 1
 
 # rex do notes its timers and handlers on stderr; that's noise here.
 # shellcheck disable=SC1010  # do is rex's subcommand, not the shell's

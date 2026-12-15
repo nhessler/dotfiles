@@ -17,14 +17,17 @@ local function show(v)
   return tostring(v)
 end
 
+-- The checks. A failed one raises its message alone: where it failed is
+-- found from the stack (below), since Rex's error() puts a level's
+-- position one frame off.
 local t = {}
 function t.eq(got, want, what)
-  if got ~= want then error((what and what .. ": " or "") .. "got " .. show(got) .. ", want " .. show(want), 2) end
+  if got ~= want then error((what and what .. ": " or "") .. "got " .. show(got) .. ", want " .. show(want), 0) end
 end
-function t.ok(v, what) if not v then error((what or "expected true") .. ", got " .. show(v), 2) end end
+function t.ok(v, what) if not v then error((what or "expected true") .. ", got " .. show(v), 0) end end
 function t.has(s, part, what)
   if type(s) ~= "string" or not s:find(part, 1, true) then
-    error((what and what .. ": " or "") .. show(s) .. " doesn't contain " .. show(part), 2)
+    error((what and what .. ": " or "") .. show(s) .. " doesn't contain " .. show(part), 0)
   end
 end
 function t.fixture(name)
@@ -40,6 +43,37 @@ local function paint(code, s)
   if not args.color then return s end
   return "\27[" .. code .. "m" .. s .. "\27[0m"
 end
+-- A failure's test lines: each test file's line on the stack when it
+-- failed, innermost first (a helper's, then the test's), as paths from
+-- where seshi test was run. error() reports any level's position, so this
+-- needs no debug library.
+local function from_cwd(path)
+  local cwd = args.cwd
+  if cwd and path:sub(1, #cwd + 1) == cwd .. "/" then return path:sub(#cwd + 2) end
+  return path
+end
+local function test_lines()
+  local out, seen = {}, {}
+  for level = 2, 50 do
+    local _, where = pcall(error, "", level)
+    local at = type(where) == "string" and where:match("([%w_]+_test%.lua:%d+):")
+    if at and not seen[at] then
+      seen[at] = true
+      out[#out + 1] = from_cwd(root .. "/test/" .. at)
+    end
+  end
+  return out
+end
+-- xpcall's handler, run where the test failed: the message (a component's
+-- path in it shortened the same way), then its lines.
+local function caught(err)
+  local msg = tostring(err)
+  if args.cwd then msg = msg:gsub((args.cwd .. "/"):gsub("%p", "%%%0"), "") end
+  local lines = { msg }
+  for _, at in ipairs(test_lines()) do lines[#lines + 1] = "at " .. at end
+  return table.concat(lines, "\n     ")
+end
+
 local only = (args.argv or {})[1]
 local passed, failures = 0, {}
 for _, suite in ipairs(SUITES) do
@@ -49,9 +83,9 @@ for _, suite in ipairs(SUITES) do
     for name in pairs(tests) do names[#names + 1] = name end
     table.sort(names)
     for _, name in ipairs(names) do
-      local ok, err = pcall(tests[name], t)
+      local ok, err = xpcall(function() tests[name](t) end, caught)
       if ok then passed = passed + 1
-      else failures[#failures + 1] = "FAIL " .. suite .. ": " .. name .. "\n     " .. tostring(err) end
+      else failures[#failures + 1] = "FAIL " .. suite .. ": " .. name .. "\n     " .. err end
       io.write(ok and paint(32, ".") or paint(31, "F"))
       io.flush()
     end
