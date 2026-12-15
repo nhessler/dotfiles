@@ -18,7 +18,7 @@ and others) can follow: everything that knows Rex sits in one adapter.
 | **scratch** | A scratch shell in a float that toggles. | leader `g` |
 | **jobs** | A project's `.seshi/` scripts, each run in the pane labeled with its name. | leader `r`; `seshi run`, `seshi stop` |
 | **agents** | Finds the panes running agents, which harness each one is, and its state. | leader `A`; `seshi agents` |
-| **mail** | Agents messaging agents: ask and reply, queue a next task, leave notes. | `seshi mail` |
+| **mail** | Agents messaging agents: ask and reply, queue a next task, leave notes. The board shows Nathan the mail in flight in every session. | `seshi mail`; leader `i` (the board) |
 
 pick and scratch run inside floats that layout provides, and so does jobs'
 picker.
@@ -67,9 +67,11 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
   `# seshi:` lines for arguments and readiness) and its `layout` file. It's
   local and ignored by git everywhere (the global excludes). `layout` and
   `shell` (Rex's label for an unnamed pane) can't be job names.
-- **`$XDG_STATE_HOME/seshi`** (by default `~/.local/state/seshi`): mail,
-  `visits` (the sessions you left, most recent first, each with the pane
-  you were on), and anything else seshi keeps between runs.
+- **`$XDG_STATE_HOME/seshi`** (by default `~/.local/state/seshi`): mail
+  (a file per message, beside it its answer and when Nathan viewed it, and
+  `swept`, when the last sweep ran), `visits` (the sessions you left, most
+  recent first, each with the pane you were on), and anything else seshi
+  keeps between runs.
 - **Log:** `~/Library/Logs/seshi-watch.log`, the watcher's, and the
   errors of `seshi pick` when a key runs it.
 
@@ -77,6 +79,23 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
 
 - Mail moves only between agents. There's no inbox for the person: each
   agent already talks to Nathan in its own pane.
+- **The board** (leader `i`) lets Nathan watch it, and only watch: the
+  mail between agents in every session, newest first. Tab steps through
+  all of it, then each agent's mail (sent and received), in the order the
+  picker lists sessions, with a count for each. The preview shows a
+  message and its answer. Enter goes to the agent filtered on, or under
+  all, to the agent a message is for. A session has one board at most:
+  leader `i` with it open closes it.
+- **Mail never disappears before Nathan has viewed it.** A finished
+  message counts as viewed once its preview has been up for 3 seconds (the
+  preview says when it counts; open mail has more to come, so it can't
+  count yet). When the board opens, and after each tab, the preview holds
+  back until you move (up shows the first message), so nothing counts by
+  accident. Viewed mail turns gray and leaves the board a day later.
+- **Once a day, a sweep deletes mail viewed over a week ago,** with its
+  answer. It runs the first time mail is listed that day (an ask, or the
+  board), so there's no timer process. It also clears any typing lock left
+  behind by an ask killed mid-type.
 - **The only text typed into an agent is a fixed line seshi writes,** with
   no sender text in it:
 
@@ -129,8 +148,10 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
   - agents: `agents.lua` and `harness.lua` (`seshi agents`), and leader
     `A` in `layout.lua`;
   - mail: `mail.lua` and `mailbox.lua` (`seshi mail ask`, `read` and
-    `reply`). Claude Code's harness entry is measured against real
-    captures; Codex's and Gemini's are guesses until they're seen in Rex.
+    `reply`), and the board (`seshi mail board`, `show` and `seen`, behind
+    `mail-board` and leader `i`). Claude Code's harness entry is measured
+    against real captures; Codex's and Gemini's are guesses until they're
+    seen in Rex.
 
   Layout, jobs, scratch, leader `A` and the picker's shell scripts predate
   the adapter and call Rex directly. Rex's `init.lua` finds the modules

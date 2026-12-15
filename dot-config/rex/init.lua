@@ -57,12 +57,13 @@ local function pane_dir(block_id)
   return (path:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end))
 end
 
-local function find_scratch()
+-- The session's floating pane with this label, and its layer.
+local function find_float(label)
   local view = rex.session.view{}
   for _, w in ipairs(view and view.windows or {}) do
     for _, layer in ipairs(w.layers or {}) do
       for _, b in ipairs(layer.kind == "floating" and layer.blocks or {}) do
-        if b.label == "scratch" then return layer, b end
+        if b.label == label then return layer, b end
       end
     end
   end
@@ -73,7 +74,7 @@ rex.action{
   title       = "Toggle Scratch Shell",
   description = "Shows the session's floating scratch shell, making it if needed, or hides it.",
   run         = function(ctx)
-    local layer, block = find_scratch()
+    local layer, block = find_float("scratch")
     if not layer then
       local spec = { flavor = "com.superlogical.terminal.shell", label = "scratch" }
       local dir = pane_dir(ctx.block_id)
@@ -216,6 +217,54 @@ rex.action{
   end,
 }
 rex.bind(leader .. "r", "jobs_pick")
+
+-- seshi mail's board: leader i shows the mail between agents in every
+-- session (seshi/mail-board). tab steps through the agents with mail, enter
+-- goes to the agent filtered on (under all, the one a message is for). Set
+-- up like the session picker, a little wider for the preview. It toggles:
+-- with the board open, leader i closes it. On the board, that's an esc, so
+-- it leaves as esc does, back to the pane it was opened from; from another
+-- pane, the board's layer just closes and focus stays put.
+local board_columns = 72
+rex.action{
+  name        = "mail_board",
+  title       = "Agent Mail…",
+  description = "Shows the mail between agents, in every session, or closes it.",
+  category    = "Session",
+  run         = function(ctx)
+    local layer, block = find_float("mail")
+    if layer and block.block_id == ctx.block_id then
+      rex.block.call("com.superlogical.terminal", "write", { block_id = block.block_id, data = "\27" })
+      return
+    elseif layer then
+      rex.session.close_layer{ layer_id = layer.layer_id }
+      return
+    end
+    local cols = window_columns(rex.session.view{})
+    local w = cols and math.min(board_columns / cols, 0.9) or 0.5
+    local _, err = rex.session.new_layer{
+      bounds = { (1 - w) / 2, 0.1, w, 0.8 },
+      layout = { block = {
+        flavor  = "com.superlogical.terminal.shell",
+        label   = "mail",
+        options = {
+          shell   = "none",
+          login   = false,
+          command = { seshi_dir .. "/mail-board" },
+          env     = {
+            PATH         = pick_path,
+            LANG         = "en_US.UTF-8",
+            SESHI_FROM   = ctx.block_id,
+            SESHI_CLIENT = ctx.client_id,
+          },
+        },
+      } },
+      focus = true,
+    }
+    if err then error(err, 0) end
+  end,
+}
+rex.bind(leader .. "i", "mail_board")
 
 -- seshi layout, master-stack as in tuios: seshi/watch.lua keeps every
 -- window in shape (see seshi/layout.lua). Its order is the master, then the stack. f and b focus

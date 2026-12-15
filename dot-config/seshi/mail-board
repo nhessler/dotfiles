@@ -1,0 +1,126 @@
+#!/bin/bash
+# leader i: the mail board, the mail between agents in every session,
+# newest first (seshi mail board, in mail.lua). tab and shift-tab step
+# through its filters: all of it, then each agent's, the session you're in
+# first, then the rest most recently visited first. The preview shows a
+# message and its answer, and a finished one counts as viewed once its
+# preview has been up a few seconds; viewed mail leaves the board a day
+# later. enter goes to the agent filtered on, or under
+# all, to the agent a message is for. Rex's
+# init.lua (mail_board) runs this in a floating pane, set up like the
+# session picker, and passes SESHI_FROM (the pane leader i was pressed in)
+# and SESHI_CLIENT (the app).
+#
+# Until fzf starts, the pane's terminal is in line mode, which turns an
+# early Enter into a newline -- fzf's "down" -- so switch that off first.
+stty -icrnl -echo 2>/dev/null
+seshi="$(dirname "$0")/bin/seshi"
+
+# The filter shown, its bar and its rows, kept in files so fzf's keys can
+# reach them. load N moves N filters on from the one shown.
+load() {
+  local out
+  out=$("$seshi" mail board --at "$(cat "$tmp/key" 2>/dev/null)" --step "$1" \
+    ${SESHI_FROM:+--from "$SESHI_FROM"}) || return 1
+  sed -n 1p <<<"$out" | cut -f1 >"$tmp/key"
+  sed -n 1p <<<"$out" | cut -f2 >"$tmp/read_for"
+  sed -n 2p <<<"$out" >"$tmp/bar"
+  sed -n '3,$p' <<<"$out" >"$tmp/rows"
+}
+
+# When the board opens, or tab shows another filter, the first message is
+# selected but the preview only explains, so nothing counts as viewed by
+# accident. The first move brings the message in; the file "moved" notes
+# that it has happened. fzf runs this for down and up (up on the first
+# message stays there, so the first move can be to it) and on focus (a
+# click or typing moves the cursor; a reload doesn't count).
+if [ "${1-}" = key ]; then
+  tmp=$2
+  if [ -e "$tmp/moved" ]; then
+    case $3 in down|up) echo "$3" ;; esac
+    exit 0
+  fi
+  if [ "$3" = focus ]; then
+    case ${FZF_KEY-} in ''|tab|shift-tab|btab) exit 0 ;; esac
+  fi
+  : >"$tmp/moved"
+  case $3 in down|up) echo "$3+refresh-preview" ;; *) echo refresh-preview ;; esac
+  exit 0
+fi
+
+# fzf runs this for the preview: a message and its answer. If the preview
+# is still up read_for seconds later -- no other preview has started since
+# -- it counts as viewed (seshi decides whether it can yet), and says so.
+# Every preview takes the turn first, so any move stops another's count.
+if [ "${1-}" = preview ]; then
+  tmp=$2
+  echo "$$" >"$tmp/viewing"
+  if [ ! -e "$tmp/moved" ]; then
+    printf '\033[90mMove to see a message here (up shows this first one). A finished\033[0m\n'
+    printf '\033[90mmessage counts as viewed once it has been up for %ss.\033[0m\n' \
+      "$(cat "$tmp/read_for" 2>/dev/null)"
+    exit 0
+  fi
+  "$seshi" mail show "$3" 2>&1
+  sleep "$(cat "$tmp/read_for" 2>/dev/null || echo 3)"
+  [ "$(cat "$tmp/viewing" 2>/dev/null)" = "$$" ] || exit 0
+  "$seshi" mail seen "$3" 2>&1
+  exit 0
+fi
+
+# The keys, for the footer. Enter goes to the agent filtered on, or under
+# all, the agent the message is for (the rows carry which).
+footer() {
+  local to="the agent it's for"
+  [ "$(cat "$tmp/key")" = all ] || to="this agent"
+  printf 'tab next agent  shift-tab back  enter go to %s' "$to"
+}
+
+# fzf runs this for tab and shift-tab: step, then tell fzf what to show,
+# with the preview waiting for a move again.
+if [ "${1-}" = step ]; then
+  tmp=$2
+  load "$3" || exit 0
+  rm -f "$tmp/moved"
+  printf 'reload(cat %q)+first+change-footer(%s)+change-header:%s\n' \
+    "$tmp/rows" "$(footer)" "$(cat "$tmp/bar")"
+  exit 0
+fi
+
+# Leaving: in Rex, focus the pane leader i was pressed in before this one
+# closes. A floating pane that closes with focus hands it to a pane of
+# Rex's choosing, not the one you came from.
+stay() {
+  [ -n "${SESHI_FROM:-}" ] && rex block focus "$SESHI_FROM" >/dev/null 2>&1
+  exit 0
+}
+hold() {
+  tput rmcup 2>/dev/null
+  printf '%s\n' "$1"
+  read -r -s -n 1 -p 'Press a key to close.'
+  stay
+}
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/seshi-board.XXXXXX") || exit 1
+trap 'rm -rf "$tmp"' EXIT
+load 0 || hold "seshi mail board failed; see the line above."
+
+# The same Monokai fzf colors as tsesh's session picker, with the preview
+# in standard white (it would follow the list's gray).
+colors='preview-fg:7,fg:8,fg+:15:bold,bg+:#3e3d32,hl:6,hl+:6:bold,query:15,prompt:6,pointer:6,marker:5,header:7,info:8,separator:8,scrollbar:8,spinner:6,border:8,gutter:-1'
+pick=$(fzf --ansi --reverse --no-sort --no-clear --delimiter=$'\t' --with-nth=1 \
+    --prompt='mail> ' --header="$(cat "$tmp/bar")" \
+    --footer="$(footer)" \
+    --bind="tab:transform:'$0' step '$tmp' 1" \
+    --bind="shift-tab:transform:'$0' step '$tmp' -1" \
+    --bind="down:transform:'$0' key '$tmp' down" \
+    --bind="up:transform:'$0' key '$tmp' up" \
+    --bind="focus:transform:'$0' key '$tmp' focus" \
+    --preview="'$0' preview '$tmp' {2}" --preview-window=down,60%,wrap \
+    --color="$colors" <"$tmp/rows") || stay
+to=$(cut -f3 <<<"$pick")
+[ -n "$to" ] || stay
+
+err=$("$seshi" pick go "$to" ${SESHI_FROM:+--from "$SESHI_FROM"} \
+  ${SESHI_CLIENT:+--client "$SESHI_CLIENT"} 2>&1 >/dev/null) && exit 0
+hold "$err"
