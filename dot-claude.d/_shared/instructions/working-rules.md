@@ -53,7 +53,7 @@ none should block another.
   find the owner with `ps`: Chrome's parent is chrome-devtools-mcp, and its
   parent is the `claude` session. Ask that agent to let it go: in tuios
   with `tuios ask-agent` (see the tuios skill), in Rex with `seshi mail
-  ask` (see the rex skill). Never type into its pane yourself. Either way,
+  ask` (see the seshi skill). Never type into its pane yourself. Either way,
   tell Nathan.
 
 ## Say clearly what you're testing
