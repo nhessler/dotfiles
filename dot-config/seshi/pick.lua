@@ -86,16 +86,18 @@ local function go(mux, from, target, client, pane)
   if from then M.leave(mux, from.session, from.block) end
   local land = pane or M.landing(mux, target.id)
   if land then mux.focus(target.id, land) end
-  local ok, err = mux.show(target.id, client)
+  local ok, err = mux.show(target.id, client, from and from.session)
   if not ok then return 1, "couldn't show " .. target.name .. ": " .. tostring(err) end
   return 0
 end
 
 -- Each returns an exit code and, on failure, why. opts: from (the pane
--- being left) and client (the app to switch).
+-- being left), client (the app to switch) and, for go, dir.
 
 -- Go to a session, by its ID or name, or to a pane, by its ID: the session
 -- holding it, landing on that pane (the mail board goes to agents so).
+-- With dir, a session named name that isn't there yet is made, with one
+-- shell in dir (tsesh opens projects so).
 function M.go(mux, name, opts)
   local sessions = mux.sessions()
   for _, s in ipairs(sessions) do
@@ -106,7 +108,20 @@ function M.go(mux, name, opts)
       if p.id == name then return go(mux, here(mux, opts.from), s, opts.client, name) end
     end
   end
-  return 1, "there's no session or pane " .. name
+  if not opts.dir then return 1, "there's no session or pane " .. name end
+  local id, err = mux.create(name, opts.dir)
+  if not id then return 1, "couldn't make session " .. name .. ": " .. tostring(err) end
+  return go(mux, here(mux, opts.from), { id = id, name = name }, opts.client)
+end
+
+-- The name of the session holding pane from (the caller's by default), or
+-- nil.
+function M.here(mux, from)
+  local h = here(mux, from)
+  if not h then return nil end
+  for _, s in ipairs(mux.sessions()) do
+    if s.id == h.session then return s.name end
+  end
 end
 
 -- Go back to the session you left most recently, other than this one.

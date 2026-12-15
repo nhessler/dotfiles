@@ -138,10 +138,24 @@ function F.new()
     return out
   end
   function f.focus(sid, block) f.focused[#f.focused + 1] = { session = sid, block = block }; return true end
-  function f.show(sid, client)
+  function f.show(sid, client, near)
     if f.no_app then return nil, "no Rex app is connected" end
-    f.shown[#f.shown + 1] = { session = sid, client = client }
+    f.shown[#f.shown + 1] = { session = sid, client = client, near = near }
     return true
+  end
+  -- Making a session (made1, made2 ...) gives it one pane (its ID with
+  -- "-shell") in dir, unless create_err says why it can't.
+  local sessions_made = 0
+  function f.create(name, dir)
+    if f.create_err then return nil, f.create_err end
+    sessions_made = sessions_made + 1
+    local id = "made" .. sessions_made
+    record{ op = "create", name = name, dir = dir, id = id }
+    f.add_session(id, name)
+    f.add_pane{ id = id .. "-shell", session = id, cwd = dir }
+    f.add_window{ id = id .. "-window", session = id, active = true,
+      panes = { { id = id .. "-shell", rect = { 0, 0, 1, 1 } } } }
+    return id
   end
 
   local function add_timer(s, fn, every)

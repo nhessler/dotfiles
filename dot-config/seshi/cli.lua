@@ -19,7 +19,10 @@ M.usage = [[usage:
                                   and read_for, the filters, then the rows;
                                   --at FILTER --step N --from PANE
   seshi pick list                 sessions, most recent first, each with its agents' state
-  seshi pick go SESSION           switch the app to SESSION (its ID or name)
+  seshi pick go SESSION           switch the app to SESSION (its ID or name); with
+                                  --dir D, make it first, if it isn't there, with a
+                                  shell in folder D
+  seshi pick here                 the name of the session you're in
   seshi pick back                 switch to the session you were in last
   seshi pick next | prev          switch to the next or previous session
   seshi run NAME [ARG...]         run the project's .seshi/NAME in its pane and wait: until
@@ -124,11 +127,16 @@ local function run_board(mux, argv)
   finish(mux, 0, table.concat(lines, "\n"))
 end
 
--- seshi pick VERB [WORD] [--from PANE] [--client ID]
+-- seshi pick VERB [WORD] [--from PANE] [--client ID] [--dir D]
 local function run_pick(mux, argv)
-  local words, opts = parse(argv, 2, { from = true, client = true })
+  local words, opts = parse(argv, 2, { from = true, client = true, dir = true })
   local verb = words[1]
-  if verb == "list" and #words == 1 then
+  if opts.dir and verb ~= "go" then return finish(mux, 1, M.usage) end
+  if verb == "here" and #words == 1 then
+    local name = pick.here(mux, opts.from)
+    if not name then return finish(mux, 1, "can't tell which session you're in") end
+    return finish(mux, 0, name)
+  elseif verb == "list" and #words == 1 then
     local rows = {}
     for _, s in ipairs(pick.list(mux)) do rows[#rows + 1] = s.name .. "\t" .. s.status end
     return finish(mux, 0, table.concat(rows, "\n"))

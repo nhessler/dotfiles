@@ -7,7 +7,9 @@
 # one in a folder. The after-attach hook (which runs on every switch) records
 # each client's current and previous session, for leader l.
 #
-# Rex needs Remote Control on in the app, so `session.select` can switch it.
+# In Rex, tsesh only calls seshi (`seshi pick`), which lists, makes and
+# switches sessions; seshi's Rex adapter needs Remote Control on in the app,
+# so it can switch it.
 #
 # State, per client pid, in $state:
 #   client.<pid>    current=<session> prev=<session>
@@ -15,7 +17,6 @@
 state="${XDG_STATE_HOME:-$HOME/.local/state}/tsesh"
 mkdir -p "$state"
 
-# In Rex, seshi lists the sessions and switches them (seshi/pick.lua).
 seshi="$HOME/.config/seshi/bin/seshi"
 
 # The multiplexer to drive, by the same rule as nh's _nh_mux: tuios in a tuios
@@ -89,11 +90,11 @@ projects() {
   }'
 }
 
-# Open sessions: in tuios most recent first, in Rex in sidebar order (the
-# picker's order there comes from session_status).
+# Open sessions: in tuios most recent first, in Rex the ones you left most
+# recently first, then the rest in sidebar order.
 sessions() {
   if [ "$mux" = rex ]; then
-    rex api call session.list 2>/dev/null | jq -r '.sessions[].label'
+    "$seshi" pick list 2>/dev/null | cut -f1
   else
     tuios ls --json 2>/dev/null | jq -r 'sort_by(-.last_active) | .[].name'
   fi
@@ -104,7 +105,7 @@ has_session() { sessions | grep -qxF "$1"; }
 # The session on screen in this terminal, or nothing outside a multiplexer.
 current_session() {
   if [ "$mux" = rex ]; then
-    rex session inspect --json 2>/dev/null | jq -r '.label // empty'
+    "$seshi" pick here 2>/dev/null
   else
     echo "${TUIOS_ENV:+$TUIOS_SESSION}"
   fi
@@ -215,36 +216,19 @@ pick_fzf() {
 # more arguments go to fzf).
 choose() { picker_rows "$1" | pick_fzf "${@:2}"; }
 
-# The Rex app client to switch: the one showing this terminal's session, else
-# the first app connected.
-rex_client() {
-  local cur
-  cur=$(rex session inspect --json 2>/dev/null | jq -r '.session_id // empty')
-  rex client ls --json 2>/dev/null | jq -r --arg cur "$cur" '
-    [.clients[] | select(.info.kind == "app")] as $apps
-    | ([$apps[] | select((.session_ids // []) | index($cur))] | first) // $apps[0]
-    | .client_id // empty'
-}
-
 # Show session $1 (creating it in folder $2 if it doesn't exist; a $1 of "+"
 # always creates a new one, see new_session_name). Inside tuios -- $3 is the
 # session on screen -- the client showing $3 switches in place; outside,
-# this attaches (and so replaces this process). In Rex the app switches to
-# it through seshi, which notes the session being left -- the pane in
-# SESHI_FROM, which Rex's leader s passes, else this terminal -- and lands on
-# the pane left there, or its master. SESHI_CLIENT is the app to switch.
+# this attaches (and so replaces this process). In Rex seshi does it all
+# (`seshi pick go`): it makes the session if needed, notes the session
+# being left -- the pane in SESHI_FROM, which Rex's leader s passes, else
+# this terminal -- lands on the pane left there, or its master, and switches
+# the app: SESHI_CLIENT, else the one showing the session left.
 go_to() {
   [ "$1" = + ] && set -- "$(new_session_name)" "$2" "$3"
   if [ "$mux" = rex ]; then
-    local id client
-    id=$(rex api call session.list 2>/dev/null |
-      jq -r --arg l "$1" 'first(.sessions[] | select(.label == $l) | .session_id) // empty')
-    if [ -z "$id" ]; then
-      id=$(rex new "$1" ${2:+--cwd "$2"} --json | jq -r '.session_id // empty')
-      [ -n "$id" ] || return 1
-    fi
-    client=${SESHI_CLIENT:-$(rex_client)}
-    "$seshi" pick go "$id" ${SESHI_FROM:+--from "$SESHI_FROM"} ${client:+--client "$client"}
+    "$seshi" pick go "$1" ${2:+--dir "$2"} ${SESHI_FROM:+--from "$SESHI_FROM"} \
+      ${SESHI_CLIENT:+--client "$SESHI_CLIENT"}
   elif [ -n "$3" ]; then
     tuios switch-session -s "$3" --create ${2:+--cwd "$2"} "$1"
   else

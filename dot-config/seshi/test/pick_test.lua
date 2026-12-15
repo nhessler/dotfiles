@@ -83,9 +83,73 @@ function T.go_by_id_works_and_to_here_does_nothing(t)
 end
 
 function T.go_to_an_unknown_session_fails(t)
-  local code, why = pick.go(world(), "nope", {})
+  local f = world()
+  local code, why = pick.go(f, "nope", {})
   t.eq(code, 1)
   t.has(why, "no session or pane nope")
+  t.eq(#f.ops_of("create"), 0, "made nothing without a folder")
+end
+
+-- With a folder, a session that isn't there is made and shown, and the
+-- session left is noted; one that is there is only shown.
+function T.go_with_a_folder_makes_a_missing_session(t)
+  local f = world()
+  t.eq((pick.go(f, "nhessler › seshi", { dir = "/p/seshi" })), 0)
+  local made = f.ops_of("create")
+  t.eq(#made, 1)
+  t.eq(made[1].name, "nhessler › seshi")
+  t.eq(made[1].dir, "/p/seshi")
+  t.eq(last(f.shown).session, made[1].id)
+  t.eq(last(f.focused).block, made[1].id .. "-shell", "lands on its shell")
+  t.eq(pick.visits(f)[1].session, "s1", "noted the leave")
+  t.eq((pick.go(f, "BuJo", { dir = "/p/bujo" })), 0)
+  t.eq(#f.ops_of("create"), 1, "BuJo was there")
+  t.eq(last(f.shown).session, "s2")
+end
+
+function T.go_says_why_a_session_couldnt_be_made(t)
+  local f = world()
+  f.create_err = "label taken"
+  local code, why = pick.go(f, "x", { dir = "/p/x" })
+  t.eq(code, 1)
+  t.has(why, "couldn't make session x: label taken")
+  t.eq(#f.shown, 0)
+end
+
+-- The multiplexer is told the session being left, so it can switch the
+-- app that shows it.
+function T.show_is_told_the_session_left(t)
+  local f = world()
+  pick.go(f, "BuJo", {})
+  t.eq(last(f.shown).near, "s1")
+end
+
+function T.here_names_the_session_you_are_in(t)
+  local f = world()
+  t.eq(pick.here(f), "dotfiles")
+  t.eq(pick.here(f, "c-only"), "marsh")
+  t.eq(pick.here(f, "gone"), nil)
+end
+
+function T.cli_pick_here_and_go_with_a_folder(t)
+  local cli = require("cli")
+  local f = world()
+  cli.run(f, { "pick", "here" })
+  t.eq(f.stopped, 0)
+  t.eq(f.out[1], "dotfiles")
+  local g = world()
+  cli.run(g, { "pick", "go", "new one", "--dir", "/p/n", "--from", "b-stack" })
+  t.eq(g.stopped, 0)
+  t.eq(g.ops_of("create")[1].dir, "/p/n")
+  t.eq(last(g.shown).near, "s2", "left BuJo")
+  local h = world()
+  cli.run(h, { "pick", "back", "--dir", "/p/n" })
+  t.eq(h.stopped, 1, "--dir is go's alone")
+  local k = world()
+  k.me = "gone"
+  cli.run(k, { "pick", "here" })
+  t.eq(k.stopped, 1)
+  t.has(k.errs[1], "can't tell which session")
 end
 
 function T.go_to_a_pane_lands_on_it(t)

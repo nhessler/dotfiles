@@ -113,11 +113,27 @@ function A.new(rex)
   function m.focus(sid, block_id)
     return rex.session.focus_block(sargs(sid, { block_id = block_id }))
   end
-  -- Show a session in the app: the client given, else the first app.
-  function m.show(sid, client)
+  -- Make a session named name, with one shell pane in folder dir. Its ID,
+  -- or nil and why.
+  function m.create(name, dir)
+    local ok, r = pcall(rex.call, "session.create", { label = name, initial_windows = {
+      { layout = { block = { flavor = term .. ".shell", options = { cwd = dir } } } } } })
+    if not ok then return nil, tostring(r) end
+    if not (r and r.session_id) then return nil, "Rex made no session" end
+    return r.session_id
+  end
+  -- Show a session in the app: the client given, else the app showing
+  -- session near (the one being left), else the first app.
+  function m.show(sid, client, near)
     if not client then
       local r = rex.call("client.list", { kinds = { "app" } }) or {}
-      client = r.clients and r.clients[1] and r.clients[1].client_id
+      local apps = r.clients or {}
+      for _, c in ipairs(apps) do
+        for _, s in ipairs(c.session_ids or {}) do
+          if near and s == near and not client then client = c.client_id end
+        end
+      end
+      client = client or (apps[1] and apps[1].client_id)
     end
     if not client then return nil, "no Rex app is connected" end
     return rex.call("client.perform", { client_id = client, action = "session.select",

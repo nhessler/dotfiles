@@ -158,8 +158,10 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
     the pickers' floats) and `watch.lua` (its log: `seshi-watch.log`);
   - jobs: `jobs.lua` (`seshi run`, `stop` and `jobs`), `jobs-pick` (leader
     `r`), `fish/conf.d/seshi-run.fish`;
-  - pick: `pick.lua` (`seshi pick`), behind leader `s l n p` and the
-    picker in `tsesh/`, which keeps its name while tuios still uses it;
+  - pick: `pick.lua` (`seshi pick`: list, here, go, which makes a missing
+    session given `--dir`, back, next, prev), behind leader `s l n p` and
+    the picker in `tsesh/`, which keeps its name while tuios still uses
+    it. In Rex, `tsesh/` only calls `seshi pick`;
   - scratch: `scratch.lua`;
   - agents: `agents.lua` and `harness.lua` (`seshi agents`), and leader
     `A` in `layout.lua`;
@@ -177,10 +179,5 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
   - `bin/seshi`, which runs seshi's Lua with `rex do`.
   - the fish hook, which reports a job's start and end as Rex program
     status (OSC 7501).
-  - still to move: `tsesh/`'s Rex branch (listing sessions, the one on
-    screen, the app's client, making a session).
 - **Next:**
-  1. Move `tsesh/`'s Rex branch behind `seshi` verbs. Making a session
-     needs the adapter to create one (`session.create` makes its panes
-     with no owner; try that first).
-  2. Adapter tests against a throwaway Rex server.
+  1. Adapter tests against a throwaway Rex server.
