@@ -17,10 +17,15 @@ if [ "${1-}" = test ]; then
   script=$root/test/run.lua
   shift
 fi
+# The Lua runs inside Rex, so it can't see whether this prints to a
+# terminal; color says so (test's colored dots, say).
+if [ -t 1 ]; then color=true; else color=false; fi
 # The -- keeps jq from reading an argument such as --from as its own option.
-args=$(jq -n --arg root "$root" '{root: $root, argv: $ARGS.positional}' --args -- "$@") || exit 1
+args=$(jq -n --arg root "$root" --argjson color "$color" \
+  '{root: $root, color: $color, argv: $ARGS.positional}' --args -- "$@") || exit 1
 
 # rex do notes its timers and handlers on stderr; that's noise here.
+# shellcheck disable=SC1010  # do is rex's subcommand, not the shell's
 rex do "$script" --args "$args" 2> >(grep -v -E '^(running|listening): .*Ctrl-C to stop$' >&2)
 status=$?
 wait

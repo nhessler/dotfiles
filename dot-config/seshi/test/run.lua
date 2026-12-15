@@ -34,8 +34,14 @@ function t.fixture(name)
   return s
 end
 
+-- A dot for each test that passes and an F for each that fails, as they
+-- run, green and red on a terminal; then what failed, and the count.
+local function paint(code, s)
+  if not args.color then return s end
+  return "\27[" .. code .. "m" .. s .. "\27[0m"
+end
 local only = (args.argv or {})[1]
-local passed, failed = 0, 0
+local passed, failures = 0, {}
 for _, suite in ipairs(SUITES) do
   if not only or only == suite then
     local tests = require(suite .. "_test")
@@ -45,12 +51,13 @@ for _, suite in ipairs(SUITES) do
     for _, name in ipairs(names) do
       local ok, err = pcall(tests[name], t)
       if ok then passed = passed + 1
-      else
-        failed = failed + 1
-        print("FAIL " .. suite .. ": " .. name .. "\n     " .. tostring(err))
-      end
+      else failures[#failures + 1] = "FAIL " .. suite .. ": " .. name .. "\n     " .. tostring(err) end
+      io.write(ok and paint(32, ".") or paint(31, "F"))
+      io.flush()
     end
   end
 end
-print(passed .. " passed, " .. failed .. " failed")
-real.stop(failed > 0 and 1 or 0)
+io.write("\n")
+for _, f in ipairs(failures) do print(f) end
+print(passed .. " passed, " .. #failures .. " failed")
+real.stop(#failures > 0 and 1 or 0)
