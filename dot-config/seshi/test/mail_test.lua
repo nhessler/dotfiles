@@ -1,5 +1,6 @@
 local mail = require("mail")
 local mailbox = require("mailbox")
+local pick = require("pick")
 local fake = require("fake")
 local T = {}
 
@@ -180,6 +181,133 @@ function T.reply_once_and_says_when_nobody_waits(t)
   t.eq(code, 0)
   t.has(out, "stopped waiting")
   t.eq((mail.reply(f, "0001", "again")), mail.REFUSED)
+end
+
+-- The board: dotfiles (A), BuJo (B) and marsh (C), one agent each.
+local function board_world()
+  local f = fake.new()
+  f.add_session("s1", "nhessler › dotfiles")
+  f.add_session("s2", "BuJo")
+  f.add_session("s3", "nhessler › marsh")
+  for _, p in ipairs{ { "block:a-aaaaaa", "s1" }, { "block:b-bbbbbb", "s2" }, { "block:c-cccccc", "s3" } } do
+    f.add_pane{ id = p[1], session = p[2], app = "claude-code", state = "idle", title = p[2] .. " - CC" }
+  end
+  return f
+end
+
+local NAMES = { a = "nhessler › dotfiles", b = "BuJo", c = "nhessler › marsh" }
+-- Mail id from x to y (a, b or c), sent ago seconds back, in state; open
+-- mail's asker is still waiting unless gone.
+local function put(f, id, x, y, ago, state, gone)
+  local pane = function(k) return "block:" .. k .. "-" .. string.rep(k, 6) end
+  mailbox.put(f, { id = id, kind = "ask", state = state, created = f.time() - ago,
+    from = pane(x), from_session = NAMES[x], to = pane(y), to_session = NAMES[y], body = "q " .. id })
+  if not gone then mailbox.beat(f, id) end
+end
+
+local function plain(s) return (s:gsub("\27%[[%d;]*m", "")) end
+local function ids(b)
+  local out = {}
+  for _, r in ipairs(b.rows) do out[#out + 1] = r:match("\t(%x+)\t") end
+  return table.concat(out, " ")
+end
+
+local function viewed(f, id, ago) f.files["/state/seshi/mail/" .. id .. ".seen"] = tostring(f.time() - ago) end
+
+function T.board_keeps_mail_until_viewed_and_a_day_after(t)
+  local f = board_world()
+  put(f, "0001", "a", "b", 30, "typed")
+  put(f, "0002", "b", "a", 600, "answered")
+  viewed(f, "0002", 60)                                -- viewed a minute ago: stays, gray
+  put(f, "0003", "a", "b", 200000, "answered")
+  viewed(f, "0003", 90000)                             -- viewed over a day ago: gone
+  put(f, "0004", "a", "b", 100, "waiting", true)       -- its asker stopped checking in
+  put(f, "0005", "c", "a", 200000, "answered")         -- days old, never viewed: stays
+  local b = mail.board(f, {})
+  t.eq(b.key, "all")
+  t.eq(b.read_for, mail.defaults.read_for)
+  t.eq(ids(b), "0001 0004 0002 0005")
+  t.has(plain(b.rows[1]), "● ask  dotfiles → BuJo      delivered     30s\t0001\tblock:b-bbbbbb")
+  t.has(b.rows[1], "\27[97mdotfiles", "not viewed: white")
+  t.has(plain(b.rows[2]), "asker gone")
+  t.has(b.rows[3], "\27[90mBuJo", "viewed: gray")
+  t.has(plain(b.rows[4]), "2d")
+  t.has(plain(b.bar), "all (4)")
+end
+
+function T.board_filters_step_through_agents_most_recent_first(t)
+  local f = board_world()
+  put(f, "0001", "a", "b", 30, "typed")
+  put(f, "0002", "b", "c", 60, "answered")
+  pick.leave(f, "s2", "block:b-bbbbbb")
+  pick.leave(f, "s3", "block:c-cccccc")   -- marsh left last
+  local b = mail.board(f, { from = "block:a-aaaaaa" })
+  t.eq(plain(b.bar), "all (2)  dotfiles (1)  marsh (1)  BuJo (2)", "here, then most recent")
+  t.has(b.bar, "\27[1;36mall (2)", "the one shown is lit")
+  b = mail.board(f, { from = "block:a-aaaaaa", at = "all", step = -1 })
+  t.eq(b.key, "block:b-bbbbbb", "back from all wraps to the last")
+  t.eq(ids(b), "0001 0002", "BuJo's mail: what it was sent and what it sent")
+  t.has(b.rows[2], "\t0002\tblock:b-bbbbbb", "enter goes to BuJo, though 0002 is for marsh")
+  b = mail.board(f, { from = "block:a-aaaaaa", at = b.key, step = 1 })
+  t.eq(b.key, "all")
+  b = mail.board(f, { from = "block:a-aaaaaa", at = "block:gone", step = 1 })
+  t.eq(b.key, "block:a-aaaaaa", "a filter that's gone counts as all")
+end
+
+function T.board_labels_tell_agents_apart(t)
+  local f = board_world()
+  f.add_session("s4", "other › marsh")
+  f.add_pane{ id = "block:d-dddddd", session = "s4", app = "claude-code", state = "idle" }
+  f.add_pane{ id = "block:e-eeeeee", session = "s1", app = "claude-code", state = "idle" }
+  put(f, "0001", "c", "a", 30, "answered")
+  mailbox.put(f, { id = "0002", kind = "ask", state = "answered", created = f.time(),
+    from = "block:d-dddddd", to = "block:e-eeeeee", body = "q" })
+  local bar = plain(mail.board(f, {}).bar)
+  t.has(bar, "nhessler › marsh (1)", "two marshes: whole names")
+  t.has(bar, "other › marsh (1)")
+  t.has(bar, "dotfiles aaaaaa (1)", "two agents in dotfiles: their panes")
+  t.has(bar, "dotfiles eeeeee (1)")
+end
+
+function T.board_names_a_closed_pane_by_its_old_session(t)
+  local f = board_world()
+  mailbox.put(f, { id = "0001", kind = "ask", state = "answered", created = f.time(),
+    from = "block:z-zzzzzz", from_session = "gone › place", to = "block:a-aaaaaa", body = "q" })
+  t.has(plain(mail.board(f, {}).bar), "place (1)")
+end
+
+function T.show_has_question_and_answer_and_changes_nothing(t)
+  local f = board_world()
+  put(f, "0001", "a", "b", 90, "typed")
+  local code, out = mail.show(f, "0001")
+  t.eq(code, 0)
+  t.has(out, "Mail 0001 · ask · sent 1m ago · delivered")
+  t.has(out, "To:   pane bbbbbb, session BuJo")
+  t.has(out, "│ q 0001")
+  t.has(out, "No answer yet.")
+  t.has(out, "Still open. Once it's finished, 3s here counts as viewed.")
+  t.eq(mailbox.get(f, "0001").state, "typed", "not marked read")
+  mailbox.put_reply(f, "0001", { id = "0001", kind = "reply", created = f.time(), body = "yes" })
+  code, out = mail.show(f, "0001")
+  t.has(out, "Answer, 1m later:\n│ yes")
+  t.eq(mailbox.seen_at(f, "0001"), nil, "nor viewed")
+  t.eq((mail.show(f, "beef")), mail.REFUSED)
+end
+
+function T.seen_counts_only_finished_mail_once(t)
+  local f = board_world()
+  put(f, "0001", "a", "b", 90, "typed")
+  t.eq(select("#", mail.seen(f, "0001")), 1, "open: nothing to say")
+  t.eq(mailbox.seen_at(f, "0001"), nil, "open mail isn't viewed yet")
+  mailbox.set_state(f, "0001", "answered")
+  t.has(select(2, mail.show(f, "0001")), "Not viewed yet: 3s here counts as viewed.")
+  local code, out = mail.seen(f, "0001")
+  t.eq(code, 0)
+  t.has(out, "✓ Viewed. It leaves the board in 24h.")
+  f.now = f.now + 3600
+  t.eq(select("#", mail.seen(f, "0001")), 1, "already viewed: nothing to say")
+  t.has(select(2, mail.show(f, "0001")), "Viewed 1h ago. It leaves the board in 23h.")
+  t.eq((mail.seen(f, "beef")), mail.REFUSED)
 end
 
 return T

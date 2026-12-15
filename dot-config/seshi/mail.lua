@@ -11,18 +11,21 @@
 local agents = require("agents")
 local harness = require("harness")
 local mailbox = require("mailbox")
+local pick = require("pick")
 local screen = require("screen")
 local M = {}
 
 M.defaults = {
-  person  = "Nathan",  -- whose permissions mail never carries
-  command = "seshi",   -- how the other agent runs seshi
-  poll    = 0.5,       -- seconds between looks at the other agent
-  stall   = 5,         -- seconds it has to start working once the line is typed
-  hold    = 300,       -- seconds the gate holds a message before giving up
-  timeout = 540,       -- seconds an ask waits in all (under the Bash tool's 10 minutes)
-  grace   = 4,         -- seconds at rest without a reply before reading its screen instead
-  lines   = 40,        -- screen rows returned when no reply comes
+  person    = "Nathan",  -- whose permissions mail never carries
+  command   = "seshi",   -- how the other agent runs seshi
+  poll      = 0.5,       -- seconds between looks at the other agent
+  stall     = 5,         -- seconds it has to start working once the line is typed
+  hold      = 300,       -- seconds the gate holds a message before giving up
+  timeout   = 540,       -- seconds an ask waits in all (under the Bash tool's 10 minutes)
+  grace     = 4,         -- seconds at rest without a reply before reading its screen instead
+  lines     = 40,        -- screen rows returned when no reply comes
+  read_for  = 3,         -- seconds a finished message's preview must stay up to count as viewed
+  board_for = 86400,     -- seconds mail stays on the board after Nathan viewed it
 }
 
 -- The exit statuses of seshi mail ask.
@@ -199,6 +202,197 @@ function M.reply(mux, id, text)
   mailbox.put_reply(mux, id, { id = id, kind = "reply", from = me, created = mux.time(), body = text })
   if mailbox.waiting(mux, id) then return 0, "Sent; the asker is waiting for it." end
   return 0, "Saved, but the asker has stopped waiting, so it won't see this."
+end
+
+-- The board (leader i, through seshi/mail-board): the mail between agents
+-- in every session, newest first, for Nathan to watch. Mail stays on it
+-- until he has viewed it, and for board_for seconds after: viewing is
+-- having a finished message's preview up for read_for seconds (an open one
+-- -- not yet delivered, or delivered while its asker still waits -- has
+-- more to come). Its filters, stepped through with tab: all of it, then
+-- each agent's (what it sent and what it was sent), the session leader i
+-- was pressed in first, then the rest most recently visited first.
+local SAY = { waiting = "to deliver", typed = "delivered", read = "read", answered = "answered",
+  unanswered = "no reply", held = "not delivered", stalled = "stalled", ["timed out"] = "timed out" }
+local OPEN = { waiting = true, typed = true, read = true }
+-- Slots that are true in Nathan's Monokai: 33 yellow, 32 green; else 90 gray.
+local COLOR = { ["to deliver"] = 33, delivered = 32, read = 32 }
+
+-- A message's state as the board says it, and whether it's still open. An
+-- open one whose asker stopped checking in was given up on without a word
+-- (its Bash call killed, say).
+local function status(mux, m)
+  if OPEN[m.state] then
+    if mailbox.waiting(mux, m.id) then return SAY[m.state], true end
+    return "asker gone", false
+  end
+  return SAY[m.state] or m.state or "?", false
+end
+
+local function ago(s)
+  if s < 60 then return s .. "s" elseif s < 3600 then return math.floor(s / 60) .. "m"
+  elseif s < 172800 then return math.floor(s / 3600) .. "h" end
+  return math.floor(s / 86400) .. "d"
+end
+
+local function width(s) return #(s:gsub("[\128-\191]", "")) end
+local function pad(s, n) return s .. string.rep(" ", math.max(0, n - width(s))) end
+local function paint(code, s) return "\27[" .. code .. "m" .. s .. "\27[0m" end
+
+-- opts: at, the filter shown so far ("all", or an agent's pane ID); step,
+-- how many filters to move from it, wrapping around; from, the pane leader
+-- i was pressed in. Returns the filter now shown (key), every filter as a
+-- bar with that one lit (bar), its rows, each "display<TAB>mail ID<TAB>the
+-- pane Enter goes to" (the agent filtered on, or under all, the agent the
+-- message is for), and read_for. Viewed mail's names are gray.
+function M.board(mux, opts)
+  local d, now = M.defaults, mux.time()
+  local sessions, live, by_name = mux.sessions(), {}, {}
+  for _, s in ipairs(sessions) do
+    by_name[s.name] = by_name[s.name] or s
+    for _, p in ipairs(mux.panes(s.id)) do live[p.id] = s end
+  end
+
+  local list = {}
+  for _, m in ipairs(mailbox.all(mux)) do
+    local say = status(mux, m)
+    local seen = mailbox.seen_at(mux, m.id)
+    if not seen or now - seen <= d.board_for then
+      list[#list + 1] = { msg = m, say = say, seen = seen }
+    end
+  end
+  table.sort(list, function(a, b)
+    local ta, tb = a.msg.created or 0, b.msg.created or 0
+    if ta ~= tb then return ta > tb end
+    return a.msg.id < b.msg.id
+  end)
+
+  -- Each pane with mail on the board, named by its session (the one it was
+  -- in when the mail was sent, if the pane is gone).
+  local on, by_pane = {}, {}
+  local function note(id, stored)
+    id = id or ""
+    if by_pane[id] then return by_pane[id] end
+    local s = live[id] or by_name[stored or ""]
+    local name = live[id] and live[id].name or stored
+    if not name or name == "" then name = "pane " .. agents.short(id) end
+    local a = { key = id, name = mailbox.clean(name), session = s and s.id, count = 0, first = #on + 1 }
+    by_pane[id], on[#on + 1] = a, a
+    return a
+  end
+  for _, e in ipairs(list) do
+    e.from, e.to = note(e.msg.from, e.msg.from_session), note(e.msg.to, e.msg.to_session)
+    e.from.count = e.from.count + 1
+    if e.to ~= e.from then e.to.count = e.to.count + 1 end
+  end
+
+  -- Labels: the name after the org ("dotfiles" for "nhessler › dotfiles"),
+  -- with the pane when a session has two agents with mail, and the whole
+  -- name when two sessions share that part.
+  local per_name, per_label = {}, {}
+  for _, a in ipairs(on) do per_name[a.name] = (per_name[a.name] or 0) + 1 end
+  local function pane_if_shared(a) return per_name[a.name] > 1 and " " .. agents.short(a.key) or "" end
+  for _, a in ipairs(on) do
+    a.label = (a.name:match(".* › (.+)$") or a.name) .. pane_if_shared(a)
+    per_label[a.label] = (per_label[a.label] or 0) + 1
+  end
+  for _, a in ipairs(on) do
+    if per_label[a.label] > 1 then a.label = a.name .. pane_if_shared(a) end
+  end
+
+  local rank, r = {}, 0
+  local function rate(sid) if sid and not rank[sid] then r = r + 1; rank[sid] = r end end
+  rate(opts.from and live[opts.from] and live[opts.from].id)
+  for _, v in ipairs(pick.visits(mux)) do rate(v.session) end
+  for _, s in ipairs(sessions) do rate(s.id) end
+  table.sort(on, function(a, b)
+    local ra, rb = rank[a.session] or math.huge, rank[b.session] or math.huge
+    if ra ~= rb then return ra < rb end
+    return a.first < b.first
+  end)
+
+  local filters = { { key = "all", label = "all", count = #list } }
+  for _, a in ipairs(on) do filters[#filters + 1] = a end
+  local i = 1
+  for k, f in ipairs(filters) do if f.key == opts.at then i = k end end
+  i = (i - 1 + (opts.step or 0)) % #filters + 1
+  local shown = filters[i]
+
+  local bar = {}
+  for k, f in ipairs(filters) do
+    bar[#bar + 1] = paint(k == i and "1;36" or "90", f.label .. " (" .. f.count .. ")")
+  end
+
+  local mine, wf, wt = {}, 0, 0
+  for _, e in ipairs(list) do
+    if shown.key == "all" or e.from == shown or e.to == shown then
+      mine[#mine + 1] = e
+      wf, wt = math.max(wf, width(e.from.label)), math.max(wt, width(e.to.label))
+    end
+  end
+  local rows = {}
+  for _, e in ipairs(mine) do
+    local c, names = COLOR[e.say] or 90, e.seen and 90 or 97
+    rows[#rows + 1] = paint(c, "●") .. " " .. pad(e.msg.kind or "ask", 4) .. " "
+      .. paint(names, pad(e.from.label, wf)) .. " → " .. paint(names, pad(e.to.label, wt)) .. "  "
+      .. paint(c, pad(e.say, 13)) .. " " .. paint(90, ago(now - (e.msg.created or now)))
+      .. "\t" .. e.msg.id .. "\t" .. (shown.key ~= "all" and shown.key or e.msg.to or "")
+  end
+  return { key = shown.key, bar = table.concat(bar, "  "), rows = rows, read_for = d.read_for }
+end
+
+-- One message and its answer, for the board's preview, ending with whether
+-- Nathan has viewed it. Unlike read, it changes nothing.
+function M.show(mux, id)
+  local msg = mailbox.get(mux, id)
+  if not msg then return M.REFUSED, "there's no mail " .. tostring(id) end
+  local d, now = M.defaults, mux.time()
+  local say, open = status(mux, msg)
+  local seen = mailbox.seen_at(mux, id)
+  local function party(title, pane, session)
+    title = mailbox.clean(title or "")
+    return (title ~= "" and title .. ", " or "") .. "pane " .. agents.short(pane)
+      .. ", session " .. mailbox.clean(session or "?")
+  end
+  local out = {
+    "Mail " .. id .. " · " .. (msg.kind or "ask") .. " · sent " .. ago(now - (msg.created or now))
+      .. " ago · " .. say,
+    "From: " .. party(msg.from_title, msg.from, msg.from_session),
+    "To:   " .. party(msg.to_title, msg.to, msg.to_session),
+    "",
+    mailbox.fence(msg.body or ""),
+    "",
+  }
+  local reply = mailbox.get_reply(mux, id)
+  if reply then
+    out[#out + 1] = "Answer, " .. ago((reply.created or 0) - (msg.created or 0)) .. " later:"
+    out[#out + 1] = mailbox.fence(reply.body or "")
+  else
+    out[#out + 1] = open and "No answer yet." or "No answer."
+  end
+  out[#out + 1] = ""
+  if seen then
+    local left = seen + d.board_for - now
+    out[#out + 1] = "Viewed " .. ago(now - seen) .. " ago. "
+      .. (left > 0 and "It leaves the board in " .. ago(left) .. "." or "It's off the board.")
+  elseif open then
+    out[#out + 1] = "Still open. Once it's finished, " .. d.read_for .. "s here counts as viewed."
+  else
+    out[#out + 1] = "Not viewed yet: " .. d.read_for .. "s here counts as viewed."
+  end
+  return 0, table.concat(out, "\n")
+end
+
+-- Note that Nathan viewed a message: the board calls this once its preview
+-- has been up for read_for seconds. Open mail doesn't count, since more is
+-- to come, and the first viewing is the one kept.
+function M.seen(mux, id)
+  local msg = mailbox.get(mux, id)
+  if not msg then return M.REFUSED, "there's no mail " .. tostring(id) end
+  local _, open = status(mux, msg)
+  if open or mailbox.seen_at(mux, id) then return 0 end
+  mailbox.mark_seen(mux, id)
+  return 0, "✓ Viewed. It leaves the board in " .. ago(M.defaults.board_for) .. "."
 end
 
 return M

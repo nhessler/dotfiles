@@ -1,15 +1,19 @@
 -- seshi mail's store: one file per message under $XDG_STATE_HOME/seshi/mail,
 -- named by its ID. A file is "key: value" lines, a blank line, then the
--- body. Beside it: ID.reply (the answer, the same shape) and ID.wait (when
--- the asker last checked in, so a reply knows whether anyone is waiting).
+-- body. Beside it: ID.reply (the answer, the same shape), ID.wait (when
+-- the asker last checked in, so a reply knows whether anyone is waiting)
+-- and ID.seen (when Nathan viewed it on the board). Each is its own file,
+-- so a writer never overwrites another's change. swept holds when the
+-- last sweep ran.
 local M = {}
 
 M.defaults = {
-  max_bytes  = 8192,  -- the longest message or reply
-  per_minute = 30,    -- messages one pane may send in a minute
-  keep_days  = 7,     -- older mail is deleted
-  waiting    = 10,    -- seconds since the asker checked in that still count as waiting
-  stale_lock = 60,    -- seconds after which a typing lock is taken over
+  max_bytes   = 8192,   -- the longest message or reply
+  per_minute  = 30,     -- messages one pane may send in a minute
+  keep_days   = 7,      -- days mail is kept after Nathan viewed it; mail he hasn't is kept
+  sweep_every = 86400,  -- seconds between sweeps (see sweep)
+  waiting     = 10,     -- seconds since the asker checked in that still count as waiting
+  stale_lock  = 60,     -- seconds after which a typing lock is taken over
 }
 
 local KEYS = { "id", "kind", "state", "created", "from", "from_title", "from_harness",
@@ -92,18 +96,49 @@ function M.waiting(mux, id)
 end
 function M.done_waiting(mux, id) mux.fs.remove(path(mux, id .. ".wait")) end
 
--- Every message, deleting any past keep_days.
-function M.all(mux)
-  local out, old = {}, mux.time() - M.defaults.keep_days * 86400
+-- When Nathan viewed a message on the board, if he has; and noting that
+-- he just did (the first time only).
+function M.seen_at(mux, id) return tonumber(mux.fs.read(path(mux, id .. ".seen")) or "") end
+function M.mark_seen(mux, id)
+  if not M.seen_at(mux, id) then mux.fs.write(path(mux, id .. ".seen"), tostring(mux.time())) end
+end
+
+-- The sweep runs at most once every sweep_every seconds, the first time
+-- mail is listed after that (an ask, or the board). It deletes mail Nathan
+-- viewed more than keep_days ago, with its reply and notes, and typing
+-- locks left behind by an ask killed while it typed. Mail he hasn't viewed
+-- stays.
+function M.sweep(mux)
+  local d, now, stamp = M.defaults, mux.time(), path(mux, "swept")
+  if now - (tonumber(mux.fs.read(stamp) or "") or 0) < d.sweep_every then return end
+  mux.fs.mkdir(dir(mux))
+  mux.fs.write(stamp, tostring(now))
+  local old = now - d.keep_days * 86400
   for _, name in ipairs(mux.fs.list(dir(mux))) do
-    if name:match("^%x%x%x%x$") then
-      local msg = M.get(mux, name)
-      if msg and (msg.created or 0) < old then
-        for _, suffix in ipairs{ "", ".reply", ".wait" } do mux.fs.remove(path(mux, name .. suffix)) end
-      elseif msg then
-        out[#out + 1] = msg
+    local seen = name:match("^%x%x%x%x$") and M.seen_at(mux, name)
+    if seen and seen < old then
+      for _, suffix in ipairs{ "", ".reply", ".wait", ".seen" } do mux.fs.remove(path(mux, name .. suffix)) end
+    end
+  end
+  for _, name in ipairs(mux.fs.list(mux.state_dir())) do
+    local short = name:match("^lock%-(%w+)%.at$")
+    if short then
+      local p = mux.state_dir() .. "/lock-" .. short
+      if now - (tonumber(mux.fs.read(p .. ".at") or "") or 0) > d.stale_lock then
+        mux.fs.unlock(p)
+        mux.fs.remove(p .. ".at")
       end
     end
+  end
+end
+
+-- Every message, after the sweep if one is due.
+function M.all(mux)
+  M.sweep(mux)
+  local out = {}
+  for _, name in ipairs(mux.fs.list(dir(mux))) do
+    local msg = name:match("^%x%x%x%x$") and M.get(mux, name)
+    if msg then out[#out + 1] = msg end
   end
   return out
 end

@@ -10,6 +10,11 @@ M.usage = [[usage:
   seshi mail ask WHO 'question'   ask another agent and wait for its answer
   seshi mail read ID              show a message sent to you
   seshi mail reply ID 'answer'    answer one
+  seshi mail show ID              a message and its answer, and whether Nathan viewed it
+  seshi mail seen ID              note that Nathan viewed it (the board does this)
+  seshi mail board                the mail between agents (for leader i): the filter shown
+                                  and read_for, the filters, then the rows;
+                                  --at FILTER --step N --from PANE
   seshi pick list                 sessions, most recent first, each with its agents' state
   seshi pick go SESSION           switch the app to SESSION (its ID or name)
   seshi pick back                 switch to the session you were in last
@@ -31,19 +36,37 @@ local function finish(mux, code, text)
   mux.stop(code)
 end
 
--- seshi pick VERB [WORD] [--from PANE] [--client ID]
-local function run_pick(mux, argv)
-  local words, opts, i = {}, {}, 2
+-- The words of argv from index i on, and the --NAME VALUE options among
+-- them whose names are in names.
+local function parse(argv, i, names)
+  local words, opts = {}, {}
   while i <= #argv do
     local a = argv[i]
-    if (a == "--from" or a == "--client") and argv[i + 1] then
-      opts[a:sub(3)] = argv[i + 1]
+    local name = a:match("^%-%-(%w+)$")
+    if name and names[name] and argv[i + 1] then
+      opts[name] = argv[i + 1]
       i = i + 2
     else
       words[#words + 1] = a
       i = i + 1
     end
   end
+  return words, opts
+end
+
+-- seshi mail board [--at FILTER] [--step N] [--from PANE]
+local function run_board(mux, argv)
+  local words, opts = parse(argv, 3, { at = true, step = true, from = true })
+  if #words > 0 then return finish(mux, 1, M.usage) end
+  local b = mail.board(mux, { at = opts.at, step = tonumber(opts.step) or 0, from = opts.from })
+  local lines = { b.key .. "\t" .. b.read_for, b.bar }
+  for _, r in ipairs(b.rows) do lines[#lines + 1] = r end
+  finish(mux, 0, table.concat(lines, "\n"))
+end
+
+-- seshi pick VERB [WORD] [--from PANE] [--client ID]
+local function run_pick(mux, argv)
+  local words, opts = parse(argv, 2, { from = true, client = true })
   local verb = words[1]
   if verb == "list" and #words == 1 then
     local rows = {}
@@ -69,6 +92,12 @@ function M.run(mux, argv)
     return finish(mux, mail.read(mux, argv[3]))
   elseif cmd == "mail" and sub == "reply" and #argv == 4 then
     return finish(mux, mail.reply(mux, argv[3], argv[4]))
+  elseif cmd == "mail" and sub == "show" and #argv == 3 then
+    return finish(mux, mail.show(mux, argv[3]))
+  elseif cmd == "mail" and sub == "seen" and #argv == 3 then
+    return finish(mux, mail.seen(mux, argv[3]))
+  elseif cmd == "mail" and sub == "board" then
+    return run_board(mux, argv)
   elseif cmd == "pick" then
     return run_pick(mux, argv)
   end

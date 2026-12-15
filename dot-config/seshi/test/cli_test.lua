@@ -18,6 +18,14 @@ function T.unknown_words_print_usage(t)
   t.has(f.errs[1], "usage:")
 end
 
+function T.board_prints_filter_bar_then_rows(t)
+  local f = fake.new()
+  f.add_session("s1", "dotfiles")
+  cli.run(f, { "mail", "board", "--step", "1", "--at", "all" })
+  t.eq(f.stopped, 0)
+  t.eq(f.out[1], "all\t3\n\27[1;36mall (0)\27[0m", "no mail: just all, lit")
+end
+
 function T.read_errors_go_to_stderr(t)
   local f = fake.new()
   f.me = "block:a-111111"
