@@ -85,7 +85,23 @@ end
 function T.go_to_an_unknown_session_fails(t)
   local code, why = pick.go(world(), "nope", {})
   t.eq(code, 1)
-  t.has(why, "no session nope")
+  t.has(why, "no session or pane nope")
+end
+
+function T.go_to_a_pane_lands_on_it(t)
+  local f = world()
+  t.eq((pick.go(f, "b-stack", {})), 0)
+  t.eq(last(f.focused).block, "b-stack", "that pane, not the master")
+  t.eq(last(f.shown).session, "s2")
+  t.eq(pick.visits(f)[1].block, "a-stack", "the leave is noted as for a session")
+end
+
+function T.go_to_a_pane_here_focuses_it(t)
+  local f = world()
+  t.eq((pick.go(f, "a-master", {})), 0)
+  t.eq(last(f.focused).block, "a-master")
+  t.eq(#f.shown, 0, "no switch")
+  t.eq(#pick.visits(f), 0, "and nothing noted")
 end
 
 function T.step_wraps_around(t)

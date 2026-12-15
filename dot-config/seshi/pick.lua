@@ -76,10 +76,15 @@ local function here(mux, from)
   end
 end
 
-local function go(mux, from, target, client)
-  if from and from.session == target.id then return 0 end
+-- pane: land on this pane rather than the one landing picks, and focus it
+-- even when it's in the session you're in.
+local function go(mux, from, target, client, pane)
+  if from and from.session == target.id then
+    if pane then mux.focus(target.id, pane) end
+    return 0
+  end
   if from then M.leave(mux, from.session, from.block) end
-  local land = M.landing(mux, target.id)
+  local land = pane or M.landing(mux, target.id)
   if land then mux.focus(target.id, land) end
   local ok, err = mux.show(target.id, client)
   if not ok then return 1, "couldn't show " .. target.name .. ": " .. tostring(err) end
@@ -89,12 +94,19 @@ end
 -- Each returns an exit code and, on failure, why. opts: from (the pane
 -- being left) and client (the app to switch).
 
--- Go to a session, by its ID or name.
+-- Go to a session, by its ID or name, or to a pane, by its ID: the session
+-- holding it, landing on that pane (the mail board goes to agents so).
 function M.go(mux, name, opts)
-  for _, s in ipairs(mux.sessions()) do
+  local sessions = mux.sessions()
+  for _, s in ipairs(sessions) do
     if s.id == name or s.name == name then return go(mux, here(mux, opts.from), s, opts.client) end
   end
-  return 1, "there's no session " .. name
+  for _, s in ipairs(sessions) do
+    for _, p in ipairs(mux.panes(s.id)) do
+      if p.id == name then return go(mux, here(mux, opts.from), s, opts.client, name) end
+    end
+  end
+  return 1, "there's no session or pane " .. name
 end
 
 -- Go back to the session you left most recently, other than this one.
