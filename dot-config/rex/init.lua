@@ -4,17 +4,23 @@
 -- see README.md.
 
 -- The server runs this file with a bare environment: HOME, REX_SERVER and a
--- PATH (/usr/bin:/bin:/usr/sbin:/sbin) without rex or Homebrew. Rex keeps the
--- server's own rex in this folder, so commands started from here use it.
-local home    = os.getenv("HOME")
-local rex_dir = home .. "/Library/Application Support/com.superlogical.rex"
-  .. "/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
+-- PATH (/usr/bin:/bin:/usr/sbin:/sbin) without rex or Homebrew.
+local home = os.getenv("HOME")
 
--- seshi (~/.config/seshi, see its README) holds the layout, jobs and watcher
--- code; this file binds its keys. require looks beside this file, so point
--- it there too.
+-- seshi (~/.config/seshi, see its README) does the work: layout, scratch,
+-- the pickers, jobs, mail. This file only binds its keys, calling into its
+-- components with seshi's Rex adapter (mux), and starts its watcher. A
+-- session ID of nil means the session a key was pressed in. require looks
+-- beside this file, so point it at seshi too.
 local seshi_dir = home .. "/.config/seshi"
 package.path = seshi_dir .. "/?.lua;" .. package.path
+local adapter = require("adapters.rex")
+local mux     = adapter.new(rex)
+local layout  = require("layout")
+local scratch = require("scratch")
+
+-- Errors reach Rex, which shows them; nil and why becomes one.
+local function check(ok, err) if not ok and err then error(err, 0) end end
 
 -- Leader: ctrl+\ then a key, as in tuios. Keys get added as Nathan starts
 -- using them, not all at once. A key sequence, not a key mode: a once mode
@@ -46,119 +52,31 @@ end
 lead("z", "pane.zoom")
 lead("k", "client.palette.toggle")
 
--- Scratch: a floating shell labeled "scratch", one per session, made on
--- first use in the focused pane's directory. g shows and focuses it, and
--- hides it (minimized, still running) when it already has focus.
-local function pane_dir(block_id)
-  local r = block_id and rex.block.call("com.superlogical.terminal", "pwd", { block_id = block_id })
-  if not (r and r.pwd) then return nil end
-  -- pwd is a URL such as file://host/Users/nathan/x%20y
-  local path = r.pwd:gsub("^file://[^/]*", "")
-  return (path:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end))
-end
-
--- The session's floating pane with this label, and its layer.
-local function find_float(label)
-  local view = rex.session.view{}
-  for _, w in ipairs(view and view.windows or {}) do
-    for _, layer in ipairs(w.layers or {}) do
-      for _, b in ipairs(layer.kind == "floating" and layer.blocks or {}) do
-        if b.label == label then return layer, b end
-      end
-    end
-  end
-end
-
+-- g: the scratch shell (seshi/scratch.lua), a float that toggles. The
+-- watcher hides it when it loses focus.
 rex.action{
   name        = "scratch_toggle",
   title       = "Toggle Scratch Shell",
   description = "Shows the session's floating scratch shell, making it if needed, or hides it.",
-  run         = function(ctx)
-    local layer, block = find_float("scratch")
-    if not layer then
-      local spec = { flavor = "com.superlogical.terminal.shell", label = "scratch" }
-      local dir = pane_dir(ctx.block_id)
-      if dir then spec.options = { cwd = dir } end
-      local _, err = rex.session.new_layer{
-        bounds = { 0.1, 0.1, 0.8, 0.8 }, layout = { block = spec }, focus = true,
-      }
-      if err then error(err, 0) end
-    elseif layer.state ~= "minimized" and block.block_id == ctx.block_id then
-      rex.session.set_layer_state{ layer_id = layer.layer_id, state = "minimized" }
-    else
-      rex.session.set_layer_state{ layer_id = layer.layer_id, state = "normal", focus = true }
-    end
-  end,
+  run         = function(ctx) check(scratch.toggle(mux, ctx.session_id, ctx.block_id)) end,
 }
 rex.bind(leader .. "g", "scratch_toggle")
--- Hiding scratch when it loses focus lives in seshi/watch.lua (below).
 
--- Session picker: leader s runs tsesh's picker -- the fzf list `nh open` and
--- tuios's leader s show, colors and all -- in a floating pane sized like
--- tuios's popup (64 columns, 80% tall). The picker switches the app itself
--- (tsesh's go_to), and the pane closes when it exits. It starts with no
--- shell, for speed, so it's given what a shell would supply: a PATH with
--- jq, zoxide, fzf and rex, and the locale (so ties sort as in a terminal).
--- It's also told the session on screen, which saves it asking Rex while
--- the pane is still blank.
-local pick_columns = 64
-local pick_path = rex_dir .. ":/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-
--- The active window's width in columns: a tiled pane's columns over its
--- share of the window's width. Panes count columns; layers use fractions.
-local function window_columns(view)
-  local function leaf(node)
-    if type(node) ~= "table" then return nil end
-    if node.block_id then return node end
-    for k, v in pairs(node) do
-      local found = k ~= "rect" and leaf(v)
-      if found then return found end
-    end
-  end
-  for _, w in ipairs(view and view.windows or {}) do
-    for _, layer in ipairs(w.window_id == view.active_window_id and w.layers or {}) do
-      local node = layer.kind == "tiled" and leaf(layer.layout)
-      if node then
-        local ok, size = pcall(rex.block.call, "com.superlogical.terminal", "size",
-          { block_id = node.block_id })
-        if ok and size and size.columns then return size.columns / node.rect[3] end
-      end
-    end
-  end
-end
-
+-- s: the session picker, tsesh's fzf list -- the one `nh open` and tuios's
+-- leader s show -- in a float (layout.float). It switches the app itself
+-- (tsesh's go_to) and closes when it exits. It's told the session on
+-- screen, which saves it asking Rex while the pane is still blank, and,
+-- for `seshi pick go`, the pane being left and this app.
 rex.action{
   name        = "session_pick",
   title       = "Switch Session or Project…",
   description = "Opens the session picker that nh open shows, in a floating pane.",
   run         = function(ctx)
-    local view = rex.session.view{}
-    local cols = window_columns(view)
-    local w = cols and math.min(pick_columns / cols, 0.9) or 0.4
-    local _, err = rex.session.new_layer{
-      bounds = { (1 - w) / 2, 0.1, w, 0.8 },
-      layout = { block = {
-        flavor  = "com.superlogical.terminal.shell",
-        label   = "sessions",
-        options = {
-          -- Not a login session: that prints macOS's "Last login: ..."
-          -- banner, which flashes in the pane before fzf draws.
-          shell   = "none",
-          login   = false,
-          command = { home .. "/.config/tsesh/pick" },
-          env     = {
-            PATH          = pick_path,
-            LANG          = "en_US.UTF-8",
-            TSESH_CURRENT = view and view.label,
-            -- For `seshi pick go` (below): the pane being left, and this app.
-            SESHI_FROM    = ctx.block_id,
-            SESHI_CLIENT  = ctx.client_id,
-          },
-        },
-      } },
-      focus = true,
-    }
-    if err then error(err, 0) end
+    check(layout.float(mux, ctx.session_id, "sessions", {
+      command = { home .. "/.config/tsesh/pick" },
+      env     = { TSESH_CURRENT = mux.windows(ctx.session_id).name,
+                  SESHI_FROM = ctx.block_id, SESHI_CLIENT = ctx.client_id },
+    }))
   end,
 }
 rex.bind(leader .. "s", "session_pick")
@@ -181,7 +99,7 @@ rex.action{
   args        = { to = "string" },
   run         = function(ctx, args)
     local cmd = { "sh", "-c", 'export PATH="$1"; log=$2; shift 2; exec "$@" 2>>"$log"',
-      "sh", pick_path, seshi_log, seshi, "pick", args.to }
+      "sh", adapter.TOOLS_PATH, seshi_log, seshi, "pick", args.to }
     if ctx.block_id then cmd[#cmd + 1] = "--from"; cmd[#cmd + 1] = ctx.block_id end
     if ctx.client_id then cmd[#cmd + 1] = "--client"; cmd[#cmd + 1] = ctx.client_id end
     rex.exec.start(cmd, { detach = true })
@@ -191,88 +109,50 @@ rex.bind(leader .. "l", "session_go", { to = "back" })
 rex.bind(leader .. "n", "session_go", { to = "next" })
 rex.bind(leader .. "p", "session_go", { to = "prev" })
 
--- seshi jobs: leader r picks one of the project's .seshi/ scripts (server,
--- tests, build ...) and runs it in the pane labeled with its name, through
--- seshi/jobs.lua; see seshi/jobs-pick. The picker opens in the focused
--- pane's folder, so that's the project it lists, and is set up like the
--- session picker.
+-- r: pick one of the project's .seshi/ scripts (server, tests, build ...)
+-- and run it in the pane labeled with its name (seshi/jobs-pick, through
+-- `seshi run`). The picker opens in the focused pane's folder, so that's
+-- the project it lists.
 rex.action{
   name        = "jobs_pick",
   title       = "Run a Job…",
   description = "Picks one of the project's .seshi/ scripts and runs it in its pane.",
   run         = function(ctx)
-    local cols = window_columns(rex.session.view{})
-    local w = cols and math.min(56 / cols, 0.9) or 0.4
-    local options = {
-      shell = "none", login = false, command = { seshi_dir .. "/jobs-pick" },
-      env   = { PATH = pick_path, LANG = "en_US.UTF-8" },
-    }
-    options.cwd = pane_dir(ctx.block_id)
-    local _, err = rex.session.new_layer{
-      bounds = { (1 - w) / 2, 0.2, w, 0.5 },
-      layout = { block = { flavor = "com.superlogical.terminal.shell", label = "jobs", options = options } },
-      focus  = true,
-    }
-    if err then error(err, 0) end
+    check(layout.float(mux, ctx.session_id, "jobs", {
+      command = { seshi_dir .. "/jobs-pick" },
+      cwd     = mux.cwd({ id = ctx.block_id, session = ctx.session_id }),
+    }))
   end,
 }
 rex.bind(leader .. "r", "jobs_pick")
 
--- seshi mail's board: leader i shows the mail between agents in every
--- session (seshi/mail-board). tab steps through the agents with mail, enter
--- goes to the agent filtered on (under all, the one a message is for). Set
--- up like the session picker, a little wider for the preview. It toggles:
--- with the board open, leader i closes it. On the board, that's an esc, so
--- it leaves as esc does, back to the pane it was opened from; from another
--- pane, the board's layer just closes and focus stays put.
-local board_columns = 72
+-- i: seshi mail's board, the mail between agents in every session
+-- (seshi/mail-board). tab steps through the agents with mail, enter goes to
+-- the agent filtered on (under all, the one a message is for). It toggles:
+-- with the board open, i closes it, from the board as its esc does (back to
+-- the pane it was opened from), from another pane leaving focus put.
 rex.action{
   name        = "mail_board",
   title       = "Agent Mail…",
   description = "Shows the mail between agents, in every session, or closes it.",
   category    = "Session",
   run         = function(ctx)
-    local layer, block = find_float("mail")
-    if layer and block.block_id == ctx.block_id then
-      rex.block.call("com.superlogical.terminal", "write", { block_id = block.block_id, data = "\27" })
-      return
-    elseif layer then
-      rex.session.close_layer{ layer_id = layer.layer_id }
-      return
-    end
-    local cols = window_columns(rex.session.view{})
-    local w = cols and math.min(board_columns / cols, 0.9) or 0.5
-    local _, err = rex.session.new_layer{
-      bounds = { (1 - w) / 2, 0.1, w, 0.8 },
-      layout = { block = {
-        flavor  = "com.superlogical.terminal.shell",
-        label   = "mail",
-        options = {
-          shell   = "none",
-          login   = false,
-          command = { seshi_dir .. "/mail-board" },
-          env     = {
-            PATH         = pick_path,
-            LANG         = "en_US.UTF-8",
-            SESHI_FROM   = ctx.block_id,
-            SESHI_CLIENT = ctx.client_id,
-          },
-        },
-      } },
-      focus = true,
-    }
-    if err then error(err, 0) end
+    check(layout.float(mux, ctx.session_id, "mail", {
+      toggle  = true,
+      from    = ctx.block_id,
+      command = { seshi_dir .. "/mail-board" },
+      env     = { SESHI_FROM = ctx.block_id, SESHI_CLIENT = ctx.client_id },
+    }))
   end,
 }
 rex.bind(leader .. "i", "mail_board")
 
 -- seshi layout, master-stack as in tuios: seshi/watch.lua keeps every
--- window in shape (see seshi/layout.lua). Its order is the master, then the stack. f and b focus
--- the next or previous pane in that order, wrapping around. m focuses the
--- master. M swaps the focused pane with the master; F and B move it one
--- place forward or back along the order, so B from the first stack spot
--- promotes it, and F demotes the master.
-local layout = require("layout")
+-- window in shape (see seshi/layout.lua). Its order is the master, then
+-- the stack. f and b focus the next or previous pane in that order,
+-- wrapping around. m focuses the master. M swaps the focused pane with the
+-- master; F and B move it one place forward or back along the order, so B
+-- from the first stack spot promotes it, and F demotes the master.
 -- f and b fall back to Rex's own next/previous outside a layout (one pane,
 -- or focus in a floating pane).
 local function focus_step(name, title, step, fallback)
@@ -280,8 +160,8 @@ local function focus_step(name, title, step, fallback)
     name = name, title = title, category = "Layout",
     description = "Focuses the " .. (step > 0 and "next" or "previous")
       .. " pane in the layout's order: master, then the stack.",
-    run  = function()
-      if not layout.focus_step(step) then rex.client.queue(fallback) end
+    run  = function(ctx)
+      if not layout.focus_step(mux, ctx.session_id, step) then rex.client.queue(fallback) end
     end,
   }
 end
@@ -292,13 +172,13 @@ rex.bind(leader .. "b", "layout_focus_previous")
 rex.action{
   name = "layout_focus_master", title = "Focus Master Pane", category = "Layout",
   description = "Focuses the master pane of the layout.",
-  run  = function() layout.focus_master() end,
+  run  = function(ctx) layout.focus_master(mux, ctx.session_id) end,
 }
 local function reorder(name, title, description, how)
   rex.action{
     name = name, title = title, description = description, category = "Layout",
     run  = function(ctx)
-      if ctx.block_id then layout.reorder(ctx.block_id, how) end
+      if ctx.block_id then layout.reorder(mux, ctx.session_id, ctx.block_id, how) end
     end,
   }
 end
@@ -313,7 +193,7 @@ reorder("layout_back", "Move Pane Back",
 rex.action{
   name = "layout_promote_agent", title = "Make an Agent's Pane the Master", category = "Layout",
   description = "Promotes the next agent's pane to the master spot and focuses it.",
-  run  = function() layout.promote_agent() end,
+  run  = function(ctx) layout.promote_agent(mux, ctx.session_id) end,
 }
 rex.bind(leader .. "shift+a", "layout_promote_agent")
 rex.bind(leader .. "m", "layout_focus_master")
@@ -321,33 +201,16 @@ rex.bind(leader .. "shift+m", "layout_promote")
 rex.bind(leader .. "shift+f", "layout_forward")
 rex.bind(leader .. "shift+b", "layout_back")
 
--- = arranges the window as the project's .seshi/layout lists (layout.lua's
--- arrange), opening the panes it's missing, or with no such file just puts
--- the sizes back. The file is the stack in reading order, one pane a line:
--- a pane's label (a job's name, say) or - for an unnamed pane; # starts a
--- comment. The project is found from the focused pane's folder up.
-local function layout_entries(dir)
-  while dir do
-    local path = dir .. "/.seshi/layout"
-    local r = rex.exec{ "cat", path }
-    if r and r.ok then
-      local entries = {}
-      for line in r.stdout:gmatch("[^\n]+") do
-        local item = line:gsub("#.*", ""):match("^%s*(.-)%s*$")
-        if item == "-" then entries[#entries + 1] = false
-        elseif item ~= "" then entries[#entries + 1] = item end
-      end
-      return entries, dir
-    end
-    dir = dir:match("^(.+)/[^/]+$")
-  end
-end
+-- = arranges the window as the project's .seshi/layout lists (found from
+-- the focused pane's folder up), opening the panes it's missing, or with
+-- no such file just puts the sizes back.
 rex.action{
   name = "layout_arrange", title = "Arrange Panes by Layout", category = "Layout",
   description = "Arranges the window as the project's .seshi/layout lists, at the standard sizes.",
   run  = function(ctx)
-    local entries, root = layout_entries(pane_dir(ctx.block_id))
-    layout.arrange(ctx.session_id, entries, root)
+    local dir = mux.cwd({ id = ctx.block_id, session = ctx.session_id })
+    local entries, root = layout.entries(mux, dir)
+    check(layout.arrange(mux, ctx.session_id, entries, root))
   end,
 }
 rex.bind(leader .. "[Equal]", "layout_arrange")
@@ -359,16 +222,7 @@ rex.action{
   title       = "New Pane Here",
   description = "Opens a pane in the focused pane's folder, at the end of the layout's stack.",
   category    = "Layout",
-  run         = function(ctx)
-    local spec = { flavor = "com.superlogical.terminal.shell" }
-    local dir = pane_dir(ctx.block_id)
-    if dir then spec.options = { cwd = dir } end
-    local _, err = rex.session.new_split{
-      anchor_id = ctx.block_id, direction = "horizontal", side = "after",
-      layout = { block = spec }, focus = true,
-    }
-    if err then error(err, 0) end
-  end,
+  run         = function(ctx) check(layout.new_pane(mux, ctx.session_id, ctx.block_id)) end,
 }
 rex.bind(leader .. "c", "pane_new")
 lead("x", "pane.close")
@@ -382,7 +236,7 @@ do
   local log    = home .. "/Library/Logs/seshi-watch.log"
   rex.exec{ "pkill", "-f", script }
   rex.exec.start({ "sh", "-c", 'exec "$0" --autostart=false do "$1" --all >>"$2" 2>&1',
-    rex_dir .. "/rex", script, log }, { detach = true })
+    adapter.REX_DIR .. "/rex", script, log }, { detach = true })
 end
 
 -- Keep last. Rex types a key the sequence doesn't bind into the shell, and

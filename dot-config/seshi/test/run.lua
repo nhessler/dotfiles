@@ -10,7 +10,7 @@ rex = setmetatable({}, { __index = function(_, k)
   error("a test touched rex." .. tostring(k) .. "; tests use the fake multiplexer", 2)
 end })
 
-local SUITES = { "screen", "harness", "agents", "mailbox", "mail", "pick", "cli" }
+local SUITES = { "screen", "harness", "agents", "mailbox", "mail", "pick", "layout", "scratch", "jobs", "cli" }
 
 local function show(v)
   if type(v) == "string" then return string.format("%q", v) end

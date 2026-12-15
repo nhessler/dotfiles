@@ -1,6 +1,7 @@
 -- The seshi command's verbs, given a multiplexer adapter and the words
 -- after "seshi" (bin/seshi passes them through main.lua).
 local agents = require("agents")
+local jobs = require("jobs")
 local mail = require("mail")
 local pick = require("pick")
 local M = {}
@@ -21,6 +22,13 @@ M.usage = [[usage:
   seshi pick go SESSION           switch the app to SESSION (its ID or name)
   seshi pick back                 switch to the session you were in last
   seshi pick next | prev          switch to the next or previous session
+  seshi run NAME [ARG...]         run the project's .seshi/NAME in its pane and wait: until
+                                  it ends (exits with its status) or, if it keeps
+                                  running, until it's up; --no-wait, --timeout S,
+                                  --interrupts N and --dir D go before NAME
+  seshi stop NAME                 stop it (Ctrl-C); --interrupts N, --dir D before NAME
+  seshi jobs                      the project's jobs (for leader r): name, state, and
+                                  the arguments it takes; --dir D
   seshi test [NAME]               run seshi's own tests
 
 pick's switches take --from PANE, the pane you're leaving (yours by default), and
@@ -54,6 +62,56 @@ local function parse(argv, i, names)
     end
   end
   return words, opts
+end
+
+-- The --NAME VALUE options and --NAME flags at the front of argv, from
+-- index i, up to the first other word; and that word's index.
+local function lead(argv, i, names, flags)
+  local opts = {}
+  while argv[i] do
+    local name = argv[i]:match("^%-%-([%w-]+)$")
+    if name and flags[name] then
+      opts[name], i = true, i + 1
+    elseif name and names[name] and argv[i + 1] then
+      opts[name], i = argv[i + 1], i + 2
+    else
+      break
+    end
+  end
+  return opts, i
+end
+
+-- seshi run [--no-wait] [--timeout S] [--interrupts N] [--dir D] NAME [ARG...]
+-- seshi stop [--interrupts N] [--dir D] NAME
+local function run_job(mux, argv, stop)
+  local opts, i = lead(argv, 2, { timeout = true, interrupts = true, dir = true },
+    stop and {} or { ["no-wait"] = true })
+  local name = argv[i]
+  if not name or (stop and argv[i + 1]) then return finish(mux, 1, M.usage) end
+  local args = {}
+  for k = i + 1, #argv do args[#args + 1] = argv[k] end
+  jobs.run(mux, { name = name, args = args, stop = stop, wait = not opts["no-wait"],
+    timeout = opts.timeout, interrupts = opts.interrupts, dir = opts.dir })
+end
+
+-- seshi jobs [--dir D]: a row per job, tab-separated: its name, its state
+-- (none, idle, or running and the program), and the arguments it takes.
+local function list_jobs(mux, argv)
+  local opts, i = lead(argv, 2, { dir = true }, {})
+  if argv[i] then return finish(mux, 1, M.usage) end
+  local dir = opts.dir
+  if not dir then
+    local me = mux.caller()
+    dir = me and (mux.process({ id = me }).foreground or {}).cwd
+  end
+  local list, err = jobs.list(mux, dir or "")
+  if not list then return finish(mux, 1, err) end
+  local rows = {}
+  for _, j in ipairs(list) do
+    local state = j.state == "running" and ("running " .. j.program) or j.state
+    rows[#rows + 1] = j.name .. "\t" .. state .. "\t" .. j.takes
+  end
+  finish(mux, 0, table.concat(rows, "\n"))
 end
 
 -- seshi mail board [--at FILTER] [--step N] [--from PANE]
@@ -104,6 +162,10 @@ function M.run(mux, argv)
     return run_board(mux, argv)
   elseif cmd == "pick" then
     return run_pick(mux, argv)
+  elseif cmd == "run" or cmd == "stop" then
+    return run_job(mux, argv, cmd == "stop")
+  elseif cmd == "jobs" then
+    return list_jobs(mux, argv)
   end
   finish(mux, 1, M.usage)
 end

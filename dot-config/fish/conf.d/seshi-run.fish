@@ -1,5 +1,5 @@
 # seshi jobs on Rex: tell Rex when a job typed into this shell finishes, and
-# how. ~/.config/seshi/jobs.lua writes this pane's file under
+# how. `seshi run` (~/.config/seshi/jobs.lua) writes this pane's file under
 # ~/.local/state/seshi/run/ (the run's number, then the command), types the
 # command and waits. When that command runs, this reports it over OSC 7501
 # (Rex's program status) as the record `seshi-run`: working while it runs

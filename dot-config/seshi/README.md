@@ -16,7 +16,7 @@ and others) can follow: everything that knows Rex sits in one adapter.
 | **layout** | Where panes go. The tiled master stack, a project's `.seshi/layout` (its panes in order), and floating panes: their size, hiding when focus leaves, minimize and restore. | the watcher; leader `m M f b F B c x =` |
 | **pick** | The session picker, one session per project, and switching sessions: back to the last one, next and previous. A switch lands on the pane you left there, else the master, and the picker lists sessions most recent first. | leader `s l n p`; `nh open`; `seshi pick` |
 | **scratch** | A scratch shell in a float that toggles. | leader `g` |
-| **jobs** | A project's `.seshi/` scripts, each run in the pane labeled with its name. | leader `r`; `seshi run`, `seshi stop` |
+| **jobs** | A project's `.seshi/` scripts, each run in the pane labeled with its name. | leader `r`; `seshi run`, `seshi stop`, `seshi jobs` |
 | **agents** | Finds the panes running agents, which harness each one is, and its state. | leader `A`; `seshi agents` |
 | **mail** | Agents messaging agents: ask and wait for the answer, or leave a note (news, or a next task) and move on. The board shows Nathan the mail in flight in every session. | `seshi mail`; leader `i` (the board) |
 
@@ -130,8 +130,9 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
 
 ## Testing
 
-1. **Unit tests** (`seshi test`) run in Rex's own Lua through `rex do`,
-   against a fake multiplexer. The fake holds panes, sizes, labels, states
+1. **Unit tests** (`seshi test`; in dotfiles, the `test` job, `seshi run
+   test`) run in Rex's own Lua through `rex do`, against a fake
+   multiplexer. The fake holds panes, sizes, labels, states
    and screens, and records what a component asks of it. The runner swaps
    `rex` for a stub that errors, so tests never touch a real server.
    Harness rules are tested against real screen captures kept as fixtures.
@@ -149,23 +150,35 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
   - the `seshi` command (`bin/seshi`, through `main.lua` and `cli.lua`),
     the Rex adapter (`adapters/rex.lua`), and `seshi test` with its fake
     multiplexer (`test/`);
-  - layout: `layout.lua`, `watch.lua` (its log: `seshi-watch.log`), and
-    the bindings in Rex's `init.lua`;
-  - jobs: `jobs.lua`, `jobs-pick` (leader `r`), `fish/conf.d/seshi-run.fish`;
+  - layout: `layout.lua` (the shapes, the keys' moves, `.seshi/layout`,
+    the pickers' floats) and `watch.lua` (its log: `seshi-watch.log`);
+  - jobs: `jobs.lua` (`seshi run`, `stop` and `jobs`), `jobs-pick` (leader
+    `r`), `fish/conf.d/seshi-run.fish`;
   - pick: `pick.lua` (`seshi pick`), behind leader `s l n p` and the
     picker in `tsesh/`, which keeps its name while tuios still uses it;
-  - scratch: in Rex's `init.lua`;
+  - scratch: `scratch.lua`;
   - agents: `agents.lua` and `harness.lua` (`seshi agents`), and leader
     `A` in `layout.lua`;
   - mail: `mail.lua` and `mailbox.lua` (`seshi mail ask`, `note`, `read`
-    and `reply`; the watcher delivers notes), and the board (`seshi mail board`, `show` and `seen`, behind
-    `mail-board` and leader `i`). Claude Code's harness entry is measured
-    against real captures; Codex's and Gemini's are guesses until they're
-    seen in Rex.
-
-  Layout, jobs, scratch, leader `A` and the picker's shell scripts predate
-  the adapter and call Rex directly. Rex's `init.lua` finds the modules
-  through `package.path`.
+    and `reply`; the watcher delivers notes), and the board (`seshi mail
+    board`, `show` and `seen`, behind `mail-board` and leader `i`). Claude
+    Code's harness entry is measured against real captures; Codex's and
+    Gemini's are guesses until they're seen in Rex;
+  - the agent skill, `seshi` (in dotfiles' `dot-claude.d/_shared/skills/`).
+    The rex skill keeps what's Rex's own.
+- **Where Rex is called, outside the adapter:**
+  - Rex's `init.lua`, its config: it binds the keys to components, which
+    it calls with the adapter, and starts the watcher. It finds the
+    modules through `package.path`.
+  - `bin/seshi`, which runs seshi's Lua with `rex do`.
+  - the fish hook, which reports a job's start and end as Rex program
+    status (OSC 7501).
+  - still to move: `tsesh/`'s Rex branch (listing sessions, the one on
+    screen, the app's client, making a session) and the pickers' focus back
+    to where they were opened (`rex block focus`, in `tsesh/pick` and
+    `mail-board`).
 - **Next:**
-  1. Move layout and jobs onto the adapter, pinned by tests first.
-  2. Split seshi's parts of the rex skill into a seshi skill.
+  1. Move `tsesh/`'s Rex branch and the pickers' focus-back behind `seshi`
+     verbs. Making a session needs the adapter to create one
+     (`session.create` makes its panes with no owner; try that first).
+  2. Adapter tests against a throwaway Rex server.
