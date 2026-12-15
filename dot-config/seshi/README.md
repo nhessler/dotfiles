@@ -21,7 +21,11 @@ and others) can follow: everything that knows Rex sits in one adapter.
 | **mail** | Agents messaging agents: ask and wait for the answer, or leave a note (news, or a next task) and move on. The board shows Nathan the mail in flight in every session. | `seshi mail`; leader `i` (the board) |
 
 pick and scratch run inside floats that layout provides, and so does jobs'
-picker.
+picker. A focused float that closes or hides hands focus to a pane of
+Rex's choosing, so each one puts focus back where it was opened from
+first (the pickers with `seshi pick go`, scratch itself). When scratch's
+shell exits, nothing of seshi's runs first, so the watcher puts focus
+back instead.
 
 ## Layers
 
@@ -174,11 +178,9 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
   - the fish hook, which reports a job's start and end as Rex program
     status (OSC 7501).
   - still to move: `tsesh/`'s Rex branch (listing sessions, the one on
-    screen, the app's client, making a session) and the pickers' focus back
-    to where they were opened (`rex block focus`, in `tsesh/pick` and
-    `mail-board`).
+    screen, the app's client, making a session).
 - **Next:**
-  1. Move `tsesh/`'s Rex branch and the pickers' focus-back behind `seshi`
-     verbs. Making a session needs the adapter to create one
-     (`session.create` makes its panes with no owner; try that first).
+  1. Move `tsesh/`'s Rex branch behind `seshi` verbs. Making a session
+     needs the adapter to create one (`session.create` makes its panes
+     with no owner; try that first).
   2. Adapter tests against a throwaway Rex server.

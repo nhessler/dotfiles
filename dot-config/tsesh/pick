@@ -23,7 +23,7 @@ stty -icrnl -echo 2>/dev/null
 # before this one closes. A floating pane that closes with focus hands it
 # to a pane of Rex's choosing, not the one you came from.
 stay() {
-  [ -n "${SESHI_FROM:-}" ] && rex block focus "$SESHI_FROM" >/dev/null 2>&1
+  [ -n "${SESHI_FROM:-}" ] && "$seshi" pick go "$SESHI_FROM" --from "$SESHI_FROM" >/dev/null 2>&1
   exit 0
 }
 

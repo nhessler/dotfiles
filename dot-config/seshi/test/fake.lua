@@ -126,6 +126,9 @@ function F.new()
   end
   function f.set_float(sid, layer, state, focus)
     record{ op = "set_float", session = sid, layer = layer, state = state, focus = focus }
+    for _, w in ipairs(windows) do
+      for _, fl in ipairs(w.floats or {}) do if fl.id == layer then fl.state = state end end
+    end
   end
   function f.close_float(sid, layer) record{ op = "close_float", session = sid, layer = layer } end
   -- The ops of one kind, in order.

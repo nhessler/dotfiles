@@ -6,8 +6,10 @@
 -- After a session's view or a terminal's size changes, it waits a moment, so
 -- a burst of changes (making a pane and focusing it) is looked at once when
 -- it has settled, then tends every window of that session: its layout, and
--- hiding scratch when it's lost focus. And every half second it delivers
--- the notes agents leave each other (mail.lua's courier).
+-- hiding scratch when it's lost focus. Scratch's focus it follows at once,
+-- to put focus back the moment scratch's shell exits. And every half
+-- second it delivers the notes agents leave each other (mail.lua's
+-- courier).
 --
 -- Like every component, it reaches Rex only through the adapter. Its errors
 -- are logged, once until they change, and never stop it.
@@ -42,7 +44,14 @@ local function soon(ev)
   end)
 end
 
-mux.on("view", soon)
+local function follow(sid)
+  for _, w in ipairs(mux.windows(sid).list) do scratch.follow(mux, sid, w) end
+end
+
+mux.on("view", function(ev)
+  if ev.session then follow(ev.session) end
+  soon(ev)
+end)
 -- The window's width changing resizes its terminals but not the view.
 mux.on("size", soon)
 
@@ -55,4 +64,7 @@ end)
 -- Look at every session once now, so each window's layout has a memory
 -- (which pane is the master) before its first change. Listing them
 -- attaches the watcher to every session.
-for _, s in ipairs(mux.sessions()) do tend(s.id) end
+for _, s in ipairs(mux.sessions()) do
+  follow(s.id)
+  tend(s.id)
+end

@@ -11,6 +11,15 @@
 stty -icrnl -echo 2>/dev/null
 seshi=$(dirname "$0")/bin/seshi
 
+# However this ends, focus the pane leader r was pressed in (SESHI_FROM)
+# before the float closes: a focused float that closes hands focus to a
+# pane of Rex's choosing, not the one you came from.
+back() {
+  [ -n "${SESHI_FROM:-}" ] || return 0
+  "$seshi" pick go "$SESHI_FROM" --from "$SESHI_FROM" >/dev/null 2>&1
+}
+trap back EXIT
+
 hold() { printf '%s\n' "$1"; read -r -s -n 1 -p 'Press a key to close.'; exit 0; }
 
 # The jobs, a row each: name, state (none, idle, or running and the

@@ -52,8 +52,8 @@ end
 lead("z", "pane.zoom")
 lead("k", "client.palette.toggle")
 
--- g: the scratch shell (seshi/scratch.lua), a float that toggles. The
--- watcher hides it when it loses focus.
+-- g: the scratch shell (seshi/scratch.lua), a float that toggles, back to
+-- the pane it was shown from. The watcher hides it when it loses focus.
 rex.action{
   name        = "scratch_toggle",
   title       = "Toggle Scratch Shell",
@@ -112,7 +112,8 @@ rex.bind(leader .. "p", "session_go", { to = "prev" })
 -- r: pick one of the project's .seshi/ scripts (server, tests, build ...)
 -- and run it in the pane labeled with its name (seshi/jobs-pick, through
 -- `seshi run`). The picker opens in the focused pane's folder, so that's
--- the project it lists.
+-- the project it lists, and is told that pane, to focus it again as it
+-- closes.
 rex.action{
   name        = "jobs_pick",
   title       = "Run a Job…",
@@ -121,6 +122,7 @@ rex.action{
     check(layout.float(mux, ctx.session_id, "jobs", {
       command = { seshi_dir .. "/jobs-pick" },
       cwd     = mux.cwd({ id = ctx.block_id, session = ctx.session_id }),
+      env     = { SESHI_FROM = ctx.block_id },
     }))
   end,
 }
