@@ -64,16 +64,19 @@ run **fish**: write fish syntax (`$status`, not `$?`).
 
 seshi is Nathan's layer on top of Rex (layout, jobs, the session picker,
 scratch, and agent mail); `~/.config/seshi/README.md` describes it.
-Servers, test runs and builds run from the project's own scripts in
-`.seshi/`, local and ignored by git everywhere. Any executable script there
-is a job named for its file, and runs in the session's pane labeled with
-that name. `~/.config/seshi/jobs.lua` runs one, opening its pane if needed,
-and waits (say the project has `.seshi/test` and `.seshi/web`):
+Anything that gets a pane of its own (test runs, builds, servers, a review
+TUI, a watcher) runs from the project's own scripts in `.seshi/`, local and
+ignored by git everywhere. Any executable script there is a job named for
+its file, and runs in the session's pane labeled with that name.
+`~/.config/seshi/jobs.lua` runs one, opening its pane if needed, and waits
+as long as the job's kind calls for (say the project has `.seshi/test`,
+`.seshi/web` and `.seshi/review`):
 
 ```sh
 rex do ~/.config/seshi/jobs.lua name=test                     # exits with its status
 rex do ~/.config/seshi/jobs.lua name=test args='test/foo_test.exs'
 rex do ~/.config/seshi/jobs.lua name=web                      # (re)starts it, returns once it's up
+rex do ~/.config/seshi/jobs.lua name=review args=lane-a       # returns once it has started
 rex do ~/.config/seshi/jobs.lua name=web stop=true
 rex capture -b test --trim | tail -40                         # then read the output
 ```
@@ -88,11 +91,6 @@ rex capture -b test --trim | tail -40                         # then read the ou
   job. Phoenix (Erlang's VM, `mix phx.server`, iex) needs Ctrl-C twice --
   the first only opens its break menu -- and `jobs.lua` sends two to a pane
   running beam. `interrupts=2` forces two elsewhere.
-- **A job that keeps running says when it's up** in its script:
-  `# seshi: ready=port` (any port opens in its pane), `# seshi:
-  ready=port:4000`, or `# seshi: ready=text:Running`. `jobs.lua` returns
-  once it's up, or with its exit status if it dies first. Jobs without that
-  line are waited on until they finish.
 - **Exit 125: the pane's shell never reported the start.** It isn't fish,
   or it was opened before `fish/conf.d/seshi-run.fish` existed: `exec fish`
   in it. 124 is your timeout (the job keeps running); 126 means it
@@ -108,6 +106,36 @@ rex capture -b test --trim | tail -40                         # then read the ou
   unlabeled pane on each line. Leader `=` arranges the window by it,
   opening missing panes without starting their jobs. So `layout` and
   `shell` (an unlabeled pane's label) can't be job names.
+
+#### What a job gives back, and how you'll know it worked
+
+Tests and servers are only the first two examples. Before running a job,
+ask two things: does it finish or keep running, and where will you learn
+whether it did what you wanted? A job's script says which kind it is with
+a `# seshi: ready=` line, or none:
+
+| The job | Its script | `jobs.lua` returns | How you know it worked |
+|---|---|---|---|
+| **Finishes** (tests, a build, a one-off task) | no ready line | when it ends, with its exit status | the status, and its output (`rex capture`) |
+| **Keeps running, with a sign it's up** (a dev server) | `ready=port`, `ready=port:4000` or `ready=text:Running` | once that sign shows (port open, or new text in the pane); with its status if it dies first | the sign itself; then use it (the URL, the API) |
+| **Keeps running, with no sign** (a review TUI, a watcher, a REPL for Nathan) | `ready=start` | once its pane's shell reports it started | its own channel, if you need to know: hunk's `hunk session list`, the file it writes, the app it serves |
+
+- **Find feedback in the job's own channel** before the pane's screen:
+  the exit status, the port, the tool's own list or status command, a log
+  or output file. Reading the screen with `rex capture` is for output meant
+  to be read (a test run's failures) and the last resort for state.
+- **Every job that keeps running needs a ready line.** Without one,
+  `jobs.lua` waits for it to end (so until your timeout), and the pane
+  shows as working all day; with one, the pane shows its run as started,
+  not working. If a job's script lacks the line it needs, ask Nathan to add
+  it (`.seshi/` is his). Until then, `wait=false` returns as soon as the
+  job is typed, but it doesn't check that the shell ever started it.
+- **To change what a running job shows, run it again** with new arguments
+  (another lane to review, another port): a busy pane is restarted, above.
+  `stop=true` ends it when you're done with it.
+- **A new kind of job is worth a sentence to Nathan**: if a job fits none
+  of these (it needs a sign `jobs.lua` can't see, say), tell him rather than
+  bending one of them to fit.
 
 ## Asking another agent: `seshi mail`
 

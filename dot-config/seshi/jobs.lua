@@ -23,13 +23,14 @@
 -- beam gets two; interrupts=2 forces two for anything else. Nothing is
 -- killed harder than that.
 --
--- A job is waited on until it finishes, unless it keeps running (a server)
--- and its script says when it's up, in a line like `# seshi: ready=port`
--- (a program in its pane listens on a port), `# seshi: ready=port:4000`, or
--- `# seshi: ready=text:Running` (new text in the pane); then it's left
--- running once it's up. wait=false returns once the job is typed (leader
--- r). timeout=SECONDS limits the wait (300 for a job with ready, none
--- otherwise).
+-- A job is waited on until it finishes, unless it keeps running (a server,
+-- a review TUI, a watcher) and its script says when it's up, in a line like
+-- `# seshi: ready=port` (a program in its pane listens on a port), `# seshi:
+-- ready=port:4000`, `# seshi: ready=text:Running` (new text in the pane), or
+-- `# seshi: ready=start` (up once the shell reports it started, for a job
+-- with nothing else to wait for); then it's left running once it's up.
+-- wait=false returns once the job is typed (leader r). timeout=SECONDS
+-- limits the wait (300 for a job with ready, none otherwise).
 --
 -- Exits with the job's status, or 0 when it's up or stopped; 1 when the
 -- script is missing, a stop didn't take, or it exited before it was up;
@@ -102,8 +103,8 @@ for line in io.lines(script) do
 end
 local want_port = ready and tonumber(ready:match("^port:(%d+)$"))
 local want_text = ready and ready:match("^text:(.+)$")
-if ready and not (ready == "port" or want_port or want_text) then
-  error(script .. ": ready must be port, port:N or text:TEXT", 0)
+if ready and not (ready == "start" or ready == "port" or want_port or want_text) then
+  error(script .. ": ready must be start, port, port:N or text:TEXT", 0)
 end
 
 -- The line to type: the script, quoted arguments, and a cd if the pane
@@ -163,7 +164,9 @@ end
 
 local function check_ready()
   if not job or job.up then return end
-  if want_text then
+  if ready == "start" then
+    job.up = job.started
+  elseif want_text then
     job.up = count_text(job.pane) > job.text_before
   else
     local ps = call(job.pane, "ports")
@@ -185,7 +188,10 @@ if args.wait ~= false and not args.stop then
     if not job or (ctx.block_id or ev.block_id) ~= job.pane then return end
     local r = run_record(job.pane)
     local msg = tostring(r and r.msg or "")
-    if r and (r.state == "working" or msg:find("^run " .. job.run .. " started")) then job.started = true end
+    if r and (r.state == "working" or msg:find("^run " .. job.run .. " started")) then
+      job.started = true
+      if ready == "start" then return check_ready() end
+    end
     local n, code = msg:match("^run (%d+) exited (%d+)$")
     if r and r.state == "idle" and n == job.run then
       code = tonumber(code)
@@ -199,7 +205,7 @@ if args.wait ~= false and not args.stop then
       finish(126, name .. " finished, but Rex dropped its exit status before it was read")
     end
   end)
-  if ready and not want_text then
+  if ready == "port" or want_port then
     rex.on("terminal.ports_changed", function(ev, ctx)
       if job and (ctx.block_id or ev.block_id) == job.pane then check_ready() end
     end)
@@ -240,8 +246,9 @@ local function start(pane)
     end)
   end
 
-  -- The handoff: the run's number (and "server", so the hook doesn't show a
-  -- server as working all day), then the line.
+  -- The handoff: the run's number (and "server" for any job with a ready
+  -- line, so the hook doesn't show one that keeps running as working all
+  -- day), then the line.
   rex.exec{ "mkdir", "-p", state .. "/seshi/run" }
   handoff = state .. "/seshi/run/" .. pane:gsub("^block:", "")
   local f = assert(io.open(handoff, "w"))
