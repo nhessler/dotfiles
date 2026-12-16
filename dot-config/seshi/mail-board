@@ -105,7 +105,7 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/seshi-board.XXXXXX") || exit 1
 trap 'rm -rf "$tmp"' EXIT
 load 0 || hold "seshi mail board failed; see the line above."
 
-# The same Monokai fzf colors as tsesh's session picker, with the preview
+# The same Monokai fzf colors as the session picker (sessions.sh), with the preview
 # in standard white (it would follow the list's gray).
 colors='preview-fg:7,fg:8,fg+:15:bold,bg+:#3e3d32,hl:6,hl+:6:bold,query:15,prompt:6,pointer:6,marker:5,header:7,info:8,separator:8,scrollbar:8,spinner:6,border:8,gutter:-1'
 pick=$(fzf --ansi --reverse --no-sort --no-clear --delimiter=$'\t' --with-nth=1 \

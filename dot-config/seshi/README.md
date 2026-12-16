@@ -159,9 +159,11 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
   - jobs: `jobs.lua` (`seshi run`, `stop` and `jobs`), `jobs-pick` (leader
     `r`), `fish/conf.d/seshi-run.fish`;
   - pick: `pick.lua` (`seshi pick`: list, here, go, which makes a missing
-    session given `--dir`, back, next, prev), behind leader `s l n p` and
-    the picker in `tsesh/`, which keeps its name while tuios still uses
-    it. In Rex, `tsesh/` only calls `seshi pick`;
+    session given `--dir`, back, next, prev), behind leader `l n p`; and
+    the session picker, `sessions.sh`, behind `sessions-pick` (leader `s`)
+    and `open` (`nh open` in Rex). tuios's `tsesh/` borrows `sessions.sh`
+    for the project list and the picker's look, with its own tuios
+    session functions, until tuios goes;
   - scratch: `scratch.lua`;
   - agents: `agents.lua` and `harness.lua` (`seshi agents`), and leader
     `A` in `layout.lua`;

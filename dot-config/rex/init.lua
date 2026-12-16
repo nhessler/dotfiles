@@ -62,19 +62,19 @@ rex.action{
 }
 rex.bind(leader .. "g", "scratch_toggle")
 
--- s: the session picker, tsesh's fzf list -- the one `nh open` and tuios's
--- leader s show -- in a float (layout.float). It switches the app itself
--- (tsesh's go_to) and closes when it exits. It's told the session on
--- screen, which saves it asking Rex while the pane is still blank, and,
--- for `seshi pick go`, the pane being left and this app.
+-- s: seshi's session picker (seshi/sessions-pick) -- the list `nh open`
+-- shows -- in a float (layout.float). It switches the app itself, through
+-- `seshi pick go`, and closes when it exits. It's told the session on
+-- screen, which saves it asking while the pane is still blank, and, for
+-- `seshi pick go`, the pane being left and this app.
 rex.action{
   name        = "session_pick",
   title       = "Switch Session or Project…",
   description = "Opens the session picker that nh open shows, in a floating pane.",
   run         = function(ctx)
     check(layout.float(mux, ctx.session_id, "sessions", {
-      command = { home .. "/.config/tsesh/pick" },
-      env     = { TSESH_CURRENT = mux.windows(ctx.session_id).name,
+      command = { seshi_dir .. "/sessions-pick" },
+      env     = { SESHI_CURRENT = mux.windows(ctx.session_id).name,
                   SESHI_FROM = ctx.block_id, SESHI_CLIENT = ctx.client_id },
     }))
   end,

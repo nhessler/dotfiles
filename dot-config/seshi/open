@@ -1,0 +1,27 @@
+#!/bin/bash
+# `nh projects open` (`nh open`) in Rex; run that, not this.
+#
+#   open             the project this folder is in, else the picker
+#   open <dir>       the project that folder is in
+#   open --pick      the picker
+#
+# It switches the app to the project's session, making it if needed, with
+# the session picker's code (sessions.sh), which only calls seshi.
+. "$(dirname "$0")/sessions.sh"
+
+current=$(current_session)
+
+if [ "$1" = --pick ]; then
+  target=$(choose "$current") || exit 0
+elif [ -n "$1" ]; then
+  target=$(project_for "$1") || { echo "seshi: $1 is not in a project" >&2; exit 1; }
+else
+  target=$(project_for "$PWD") || target=$(choose "$current") || exit 0
+fi
+IFS=$'\t' read -r name dir <<<"$target"
+
+if [ -n "$current" ] && [ "$name" = "$current" ]; then
+  echo "already in $name"
+  exit 0
+fi
+go_to "$name" "$dir"

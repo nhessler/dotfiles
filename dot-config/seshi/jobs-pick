@@ -43,7 +43,7 @@ job_rows() {
 }
 rows=$(job_rows)
 
-# The same Monokai fzf colors as tsesh's session picker.
+# The same Monokai fzf colors as the session picker (sessions.sh).
 colors='fg:8,fg+:15:bold,bg+:#3e3d32,hl:6,hl+:6:bold,query:15,prompt:6,pointer:6,marker:5,header:7,info:8,separator:8,scrollbar:8,spinner:6,border:8,gutter:-1'
 out=$(printf '%s\n' "$rows" |
   fzf --ansi --reverse --no-sort --delimiter=$'\t' --with-nth=1,3 --nth=1 \

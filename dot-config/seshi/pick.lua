@@ -97,7 +97,7 @@ end
 -- Go to a session, by its ID or name, or to a pane, by its ID: the session
 -- holding it, landing on that pane (the mail board goes to agents so).
 -- With dir, a session named name that isn't there yet is made, with one
--- shell in dir (tsesh opens projects so).
+-- shell in dir (the session picker opens projects so).
 function M.go(mux, name, opts)
   local sessions = mux.sessions()
   for _, s in ipairs(sessions) do

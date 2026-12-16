@@ -192,8 +192,10 @@ end
 # be on); inside tuios it switches the current window in place (tuios 0.9.0's
 # switch-session); anywhere else it attaches to tuios.
 #
-# The engine is tsesh (~/.config/tsesh), which also backs tuios's
-# leader s (picker) and leader l (last session).
+# The engine is seshi's open (~/.config/seshi/open) inside Rex, which
+# shares its picker with Rex's leader s, and tsesh (~/.config/tsesh)
+# anywhere else, which also backs tuios's leader s (picker) and leader l
+# (last session).
 # Session names: "org › repo" for ~/Projects, the registered name otherwise.
 function _nh_projects_open
     set -l project
@@ -219,17 +221,21 @@ function _nh_projects_open
         end
     end
 
-    set -l tsesh ~/.config/tsesh/tsesh
-    if not test -x $tsesh
-        echo "nh projects open: tsesh not found at $tsesh" >&2
+    set -l engine ~/.config/tsesh/tsesh
+    set -l mux (_nh_mux)
+    if test "$mux" = rex
+        set engine ~/.config/seshi/open
+    end
+    if not test -x $engine
+        echo "nh projects open: not found: $engine" >&2
         return 1
     end
 
     if test -z "$project"
-        $tsesh
+        $engine
         return $status
     end
 
     set -l path (_nh_project_resolve $project); or return 1
-    $tsesh $path
+    $engine $path
 end
