@@ -1,5 +1,7 @@
 {
   "trustedtaps": [
-    "d12frosted/emacs-plus"
+    "anomalyco/tap",
+    "d12frosted/emacs-plus",
+    "gigalixir/brew"
   ]
 }
