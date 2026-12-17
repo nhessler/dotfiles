@@ -51,6 +51,8 @@ dot-claude/backups/
 dot-claude.d/*/backups/
 dot-claude/cache/
 dot-claude.d/*/cache/
+dot-claude/cc-plugin-buddy/
+dot-claude.d/*/cc-plugin-buddy/
 dot-claude/daemon/
 dot-claude.d/*/daemon/
 dot-claude/daemon.lock
