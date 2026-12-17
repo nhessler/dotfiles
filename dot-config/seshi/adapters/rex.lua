@@ -99,7 +99,8 @@ function A.new(rex)
         elseif layer.kind == "floating" then
           local panes = {}
           for _, b in ipairs(layer.blocks or {}) do panes[#panes + 1] = { id = b.block_id, label = b.label } end
-          floats[#floats + 1] = { id = layer.layer_id, state = layer.state, panes = panes }
+          -- Rex leaves state out for a normal layer.
+          floats[#floats + 1] = { id = layer.layer_id, state = layer.state or "normal", panes = panes }
         end
       end
       out.list[#out.list + 1] = { id = w.window_id, focused = w.focused_block_id, tiled = tiled,

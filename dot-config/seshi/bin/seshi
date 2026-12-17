@@ -12,6 +12,12 @@ if ! command -v rex >/dev/null 2>&1; then
   exit 1
 fi
 
+# The adapter's tests run against a throwaway Rex server, which their own
+# script starts and stops.
+if [ "${1-}" = test ] && [ "${2-}" = adapter ] && [ $# -eq 2 ]; then
+  exec "$root/test/adapter.sh"
+fi
+
 script=$root/main.lua
 if [ "${1-}" = test ]; then
   script=$root/test/run.lua

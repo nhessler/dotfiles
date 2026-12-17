@@ -2,15 +2,46 @@
 -- test/NAME_test.lua returns a table of test functions, each called with
 -- t, the checks. Tests use test/fake.lua for the multiplexer; the real rex
 -- is swapped for a stub that errors, so no test can touch the server.
+--
+-- The one exception is `seshi test adapter`: the Rex adapter's own tests,
+-- which talk to a real server -- only ever the throwaway test/adapter.sh
+-- starts, which this checks again before any test runs.
 local real = rex
 local args = real.args or {}
 local root = args.root
 package.path = root .. "/?.lua;" .. root .. "/test/?.lua;" .. package.path
-rex = setmetatable({}, { __index = function(_, k)
-  error("a test touched rex." .. tostring(k) .. "; tests use the fake multiplexer", 2)
-end })
 
 local SUITES = { "screen", "harness", "agents", "mailbox", "mail", "pick", "layout", "scratch", "jobs", "cli" }
+local only = (args.argv or {})[1]
+
+-- Why the server this runs in isn't test/adapter.sh's throwaway, or nil:
+-- it must be the process the script started, by pid and instance ID, and
+-- it must have begun with no sessions.
+local function not_throwaway()
+  local tw = args.throwaway
+  if not tw then return "they run through test/adapter.sh (seshi test adapter), which starts a throwaway server" end
+  local ok, st = pcall(real.call, "server.status", {})
+  if not ok or not st then return "can't ask the server who it is: " .. tostring(st) end
+  if st.pid ~= tw.pid or st.instance_id ~= tw.instance then
+    return "this server is pid " .. tostring(st.pid) .. ", not the throwaway (pid " .. tostring(tw.pid) .. ")"
+  end
+  local list = real.call("session.list", {}) or {}
+  if #(list.sessions or {}) > 0 then return "this server already has sessions; the throwaway starts with none" end
+end
+
+if only == "adapter" then
+  local why = not_throwaway()
+  if why then
+    io.stderr:write("seshi: refusing the adapter tests: " .. why .. "\n")
+    real.stop(1)
+    return
+  end
+  SUITES = { "adapter" }
+else
+  rex = setmetatable({}, { __index = function(_, k)
+    error("a test touched rex." .. tostring(k) .. "; tests use the fake multiplexer", 2)
+  end })
+end
 
 local function show(v)
   if type(v) == "string" then return string.format("%q", v) end
@@ -74,24 +105,46 @@ local function caught(err)
   return table.concat(lines, "\n     ")
 end
 
-local only = (args.argv or {})[1]
-local passed, failures = 0, {}
+t.args = args
+
+-- Run a table of tests, in name order. A suite's tests run at once; its
+-- "later" table, if it has one, runs after a second's pause,
+-- for what only happens once this script gives Rex back its loop, such as
+-- event handlers being called.
+local passed, failures, later = 0, {}, {}
+local function run(suite, tests)
+  local names = {}
+  for name, fn in pairs(tests) do
+    if type(fn) == "function" then names[#names + 1] = name end
+  end
+  table.sort(names)
+  for _, name in ipairs(names) do
+    local ok, err = xpcall(function() tests[name](t) end, caught)
+    if ok then passed = passed + 1
+    else failures[#failures + 1] = "FAIL " .. suite .. ": " .. name .. "\n     " .. err end
+    io.write(ok and paint(32, ".") or paint(31, "F"))
+    io.flush()
+  end
+end
+local function finish()
+  io.write("\n")
+  for _, f in ipairs(failures) do print(f) end
+  print(passed .. " passed, " .. #failures .. " failed")
+  real.stop(#failures > 0 and 1 or 0)
+end
+
 for _, suite in ipairs(SUITES) do
   if not only or only == suite then
     local tests = require(suite .. "_test")
-    local names = {}
-    for name in pairs(tests) do names[#names + 1] = name end
-    table.sort(names)
-    for _, name in ipairs(names) do
-      local ok, err = xpcall(function() tests[name](t) end, caught)
-      if ok then passed = passed + 1
-      else failures[#failures + 1] = "FAIL " .. suite .. ": " .. name .. "\n     " .. err end
-      io.write(ok and paint(32, ".") or paint(31, "F"))
-      io.flush()
-    end
+    run(suite, tests)
+    if tests.later then later[#later + 1] = { suite = suite, tests = tests.later } end
   end
 end
-io.write("\n")
-for _, f in ipairs(failures) do print(f) end
-print(passed .. " passed, " .. #failures .. " failed")
-real.stop(#failures > 0 and 1 or 0)
+if #later == 0 then
+  finish()
+else
+  real.after(1, function()
+    for _, l in ipairs(later) do run(l.suite, l.tests) end
+    finish()
+  end)
+end

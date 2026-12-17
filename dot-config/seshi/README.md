@@ -140,9 +140,27 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
    and screens, and records what a component asks of it. The runner swaps
    `rex` for a stub that errors, so tests never touch a real server.
    Harness rules are tested against real screen captures kept as fixtures.
-2. **Adapter tests** (planned) run against a throwaway Rex server with its
-   own socket and state. It has no app attached, so its terminals stay 80
-   columns wide and window sizes can't be tested there.
+2. **Adapter tests** (`seshi test adapter`, or `seshi run test adapter`)
+   run `adapters/rex.lua` against a real Rex server: a throwaway that
+   `test/adapter.sh` starts and stops. They pin what the components and
+   the fake rely on, so a Rex update that changes it fails a test, not a
+   key. Kept away from your own server:
+   - its own socket and state in `$XDG_STATE_HOME/seshi/test-rex.PID`,
+     `--restore=false`, and an empty config (`test/rex-config.lua`), so no
+     watcher starts;
+   - `REX_SERVER`, `REX_BLOCK`, `REX_SESSION` and `REX_CLIENT` cleared,
+     and every call names its socket with `--autostart=false`;
+   - before any test, a check that the server answering is the one just
+     started (pid and instance) and holds no sessions;
+   - stopped by its pid, never `rex server stop`, which inside a Rex
+     terminal stops the server `REX_SERVER` names: yours;
+   - your server's pid, instance, sessions and panes compared before and
+     after, and the run fails if anything changed.
+
+   No app connects to it, so its terminals stay 80 columns wide, window
+   sizes can't be tested there, and showing a session stops at "no Rex app
+   is connected". The port test listens with `nc` on localhost and serves
+   nothing.
 3. **In the real app:** keys, floats and sizes, tried before anything is
    handed back.
 4. **Static checks:** `rex config check`, plus `command -p bash -n` and
@@ -153,7 +171,8 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
 - **Built:**
   - the `seshi` command (`bin/seshi`, through `main.lua` and `cli.lua`),
     the Rex adapter (`adapters/rex.lua`), and `seshi test` with its fake
-    multiplexer (`test/`);
+    multiplexer (`test/`) and the adapter's tests against a throwaway Rex
+    server (`seshi test adapter`, `test/adapter.sh`);
   - layout: `layout.lua` (the shapes, the keys' moves, `.seshi/layout`,
     the pickers' floats) and `watch.lua` (its log: `seshi-watch.log`);
   - jobs: `jobs.lua` (`seshi run`, `stop` and `jobs`), `jobs-pick` (leader
@@ -181,5 +200,4 @@ and no `io.popen` or `os.execute` (the adapter uses `rex.exec`).
   - `bin/seshi`, which runs seshi's Lua with `rex do`.
   - the fish hook, which reports a job's start and end as Rex program
     status (OSC 7501).
-- **Next:**
-  1. Adapter tests against a throwaway Rex server.
+- **Next:** nothing listed.

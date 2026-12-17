@@ -33,6 +33,7 @@ M.usage = [[usage:
   seshi jobs                      the project's jobs (for leader r): name, state, and
                                   the arguments it takes; --dir D
   seshi test [NAME]               run seshi's own tests
+  seshi test adapter              run the Rex adapter's, on a throwaway server
 
 pick's switches take --from PANE, the pane you're leaving (yours by default), and
 --client ID, the app to switch (the first one by default).
