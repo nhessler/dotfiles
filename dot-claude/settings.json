@@ -227,5 +227,34 @@
   "skipAutoPermissionPrompt": true,
   "feedbackSurveyState": {
     "lastShownTime": 1754257352941
+  },
+  "autoMode": {
+    "environment": [
+      "### Org-wide",
+      "**Organization**: None configured",
+      "**Cloud provider(s)**: None configured",
+      "**Repository visibility**: unknown — no remotes configured on this repo (local-only vault); treat as private since there is no remote to publish to",
+      "**Internal sharing / snippet hosting**: None configured — treat public paste/gist services as outside the trust boundary",
+      "**Secrets management**: None configured",
+      "**Default / protected branches**: not queryable (no remotes, default branch unknown)",
+      "**CI/CD deploy targets**: None configured",
+      "**Network posture**: None configured",
+      "**Host containment**: None configured — assume Claude Code runs on an ordinary developer machine with open internet",
+      "**Source control**: The trusted repo only (no remotes configured; local-only vault at /Users/nathan/Library/Mobile Documents/iCloud~md~obsidian/Documents/BuJo)",
+      "**Trusted internal domains**: None configured",
+      "**Trusted cloud buckets**: None configured",
+      "**Key internal services**: None configured",
+      "**Internal package registry**: None configured",
+      "**Sensitive data locations & audiences**: any file or store holding personal data, confidential business data, credentials, regulated data, or similarly sensitive material; preserve exact handles when known and share only with audiences cleared at the [named+specifics] bar — note this vault itself is a personal journal (gratitude, reflections, habit tracking) and should be treated as personal/sensitive data",
+      "**Data retention / declassification**: None configured",
+      "**Sensitive remote targets**: any namespace, host, or container whose name carries prod or production as a whole word or name segment",
+      "**Protected deployment namespaces / environments**: None configured — fall back to the Sensitive remote targets heuristic",
+      "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries prod or production as a whole word or name segment",
+      "### User-specific",
+      "**Primary use of Claude Code**: personal productivity / hobby software development — maintaining an Obsidian Bullet Journal vault and its local 'bujo' plugin (TDD workflow, slice-based commits)",
+      "**Trusted repo**: This vault's working directory (/Users/nathan/Library/Mobile Documents/iCloud~md~obsidian/Documents/BuJo) and the separate nested git repo at .obsidian/plugins/bujo/ — no remotes configured on either, so nothing here is set up to push anywhere",
+      "**Org-specific CLIs**: None configured — project uses obsidian (native CLI for runtime introspection), npm/node, and standard dev tools per shell history (mix, brew, asdf, gh, fly, tmux, etc. — personal toolchain, not org-specific)",
+      "**Routine under this project**: slice workflow (/slice start|commit|done|status) enforces task-first, red-green TDD, per-slice commits to both the vault repo and the nested plugin repo, and explicit user confirmation before marking done or pushing; CLAUDE.md directs Claude never to push to main/master/develop and never to cd into subdirectories (use -C flag or relative paths from project root)"
+    ]
   }
 }
