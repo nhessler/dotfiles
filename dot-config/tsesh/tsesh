@@ -1,14 +1,16 @@
 #!/bin/bash
-# The engine behind `nh projects open` / `nh open`; run that, not this.
+# The engine behind `nh projects open` / `nh open` outside Rex; run that,
+# not this. (In Rex, nh runs seshi's open.)
 #
 #   tsesh             the project this folder is in, else the picker
 #   tsesh <dir>       the project that folder is in
 #   tsesh --pick      the picker
 #
-# Inside tuios it switches the current client in place; outside it attaches.
+# Inside tuios it switches the current client in place, and anywhere else
+# it attaches to tuios.
 . "$(dirname "$0")/common.sh"
 
-current=${TUIOS_ENV:+$TUIOS_SESSION}
+current=$(current_session)
 
 if [ "$1" = --pick ]; then
   target=$(choose "$current") || exit 0

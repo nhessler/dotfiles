@@ -1,0 +1,29 @@
+#!/bin/bash
+# leader s in tuios: pick a project. tuios runs it from a `popup` command
+# key, so the pane opens the instant the key is pressed and whatever is
+# typed next lands in it. (A `shell` key that opened its own popup could
+# size it to the list, but keys typed while it built the list went to the
+# pane underneath.) Picking a project without a session creates it. Rex's
+# leader s is seshi's (seshi/sessions-pick).
+#
+# Until fzf starts, the pane's terminal is in line mode, which turns an
+# early Enter into a newline -- fzf's "down" -- so switch that off first.
+# Then leave window mode: there, tuios keeps the keys for itself and the
+# picker never sees them.
+stty -icrnl -echo 2>/dev/null
+[ -n "${TUIOS_ENV:-}" ] && tuios run-command TerminalMode >/dev/null 2>&1
+. "$(dirname "$0")/common.sh"
+
+# --no-clear: fzf leaves the list on screen when it exits, so the pane keeps
+# showing it while go_to switches, instead of flashing a blank terminal; the
+# pane closes when this ends.
+current=$(current_session)
+target=$(choose "$current" --no-clear) || exit 0
+IFS=$'\t' read -r name dir <<<"$target"
+if [ "$name" = "$current" ]; then exit 0; fi
+err=$(go_to "$name" "$dir" "$current" 2>&1 >/dev/null) && exit 0
+
+# Keep the pane up long enough to read why, off fzf's screen.
+tput rmcup 2>/dev/null
+printf '%s\n' "$err"
+read -r -s -n 1 -p 'Press a key to close.'

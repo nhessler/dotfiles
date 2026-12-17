@@ -1,0 +1,39 @@
+#!/bin/bash
+# seshi: the one command agents and scripts use (~/.config/seshi/README.md).
+# `seshi help` lists what it does. It runs seshi's Lua through Rex, so it
+# only works in a Rex terminal for now.
+set -u
+
+root=${0%/bin/*}
+case $root in /*) ;; *) root=$PWD/$root ;; esac
+
+if ! command -v rex >/dev/null 2>&1; then
+  echo "seshi: rex isn't on PATH; seshi runs in a Rex terminal" >&2
+  exit 1
+fi
+
+# The adapter's tests run against a throwaway Rex server, which their own
+# script starts and stops.
+if [ "${1-}" = test ] && [ "${2-}" = adapter ] && [ $# -eq 2 ]; then
+  exec "$root/test/adapter.sh"
+fi
+
+script=$root/main.lua
+if [ "${1-}" = test ]; then
+  script=$root/test/run.lua
+  shift
+fi
+# The Lua runs inside Rex, so it can't see whether this prints to a
+# terminal, or where it was run from; color and cwd say so (test's colored
+# dots, and its paths to a failing line).
+if [ -t 1 ]; then color=true; else color=false; fi
+# The -- keeps jq from reading an argument such as --from as its own option.
+args=$(jq -n --arg root "$root" --arg cwd "$PWD" --argjson color "$color" \
+  '{root: $root, cwd: $cwd, color: $color, argv: $ARGS.positional}' --args -- "$@") || exit 1
+
+# rex do notes its timers and handlers on stderr; that's noise here.
+# shellcheck disable=SC1010  # do is rex's subcommand, not the shell's
+rex do "$script" --args "$args" 2> >(grep -v -E '^(running|listening): .*Ctrl-C to stop$' >&2)
+status=$?
+wait
+exit $status

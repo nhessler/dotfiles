@@ -1,7 +1,7 @@
 ---
 name: tuios
 description: Working inside Nathan's tuios terminal multiplexer — opening and driving panes, starting servers and other long-running processes where he can see them, reading pane output, reporting agent state. Loads tuios's own version-matched guide from the binary and adds Nathan's conventions and the gotchas found so far.
-when_to_use: when $TUIOS_ENV is set, when the user mentions tuios, panes, sessions or windows in a multiplexer, OR whenever you are about to start a server, watcher, test runner or any other long-running process. Never run those with background Bash — they go in a tuios window he can see.
+when_to_use: ONLY in a tuios pane, that is when $TUIOS_ENV is set (the session-start note says "You run in tuios pane …"), or when the user mentions tuios. There, ALSO whenever you are about to start a server, watcher, test runner or any other long-running process; never run those with background Bash, they go in a tuios window Nathan can see. In a Rex terminal ($REX_BLOCK set, no $TUIOS_ENV) use the rex skill instead. If unsure which you're in, run `fish -c _nh_mux`.
 ---
 
 # tuios
@@ -29,9 +29,9 @@ You are inside tuios when `TUIOS_ENV=1`. `TUIOS_PANE_ID` is your own window, and
   session**. All of a
   project's windows — agent, server, tests — are tiled together in that one
   workspace. Don't create or move things to other workspaces.
-- He minimizes windows to get them out of the way (his call, not your
-  default), so a window existing doesn't mean he can see it. **Visible means
-  not minimized.**
+- **Windows stay open and tiled, between runs too** (a change from his old
+  habit of minimizing them, 2026-12-08). Never minimize one. **Visible means
+  not minimized**: if you find one minimized, restore it.
 - Layout: sessions start in **master-stack** (`startup.layout`), shaped by
   the layout watcher below. `leader L enter` swaps the focused window into
   the master slot. UNVERIFIED: whether a window opened with `--no-focus`
@@ -41,7 +41,7 @@ You are inside tuios when `TUIOS_ENV=1`. `TUIOS_PANE_ID` is your own window, and
   restores minimized window N; `leader m N` does the same from the terminal.
   `leader s` is his session picker (as in tmux + sesh; its `+ new session`
   row always makes a fresh session in `~` named `home`, `home 2`, ...) and `leader l` the
-  last session, both from **tsesh** (`~/.config/tuios/tsesh/`); `leader S`
+  last session, both from **tsesh** (`~/.config/tsesh/`); `leader S`
   is tuios's scrollback browser and `leader [` copy mode. From a pane,
   `nh open <project>` (`nh projects open`) switches his window to that
   project's session, creating it if needed: use that rather than inventing
@@ -83,11 +83,10 @@ You are inside tuios when `TUIOS_ENV=1`. `TUIOS_PANE_ID` is your own window, and
 
 He does not want work hidden behind the prompt. Servers, watchers and test
 runners get their own **named** window in the current session, **tiled and
-visible** by default. Minimize only when he asks.
+visible**, and they stay that way between runs.
 
-He minimizes the `tests` window between runs, so checking once per session
-isn't enough ("please check on every test run"). Make `--restore` part of
-**every** run; it does nothing to a window that's already visible.
+Keep `--restore` in **every** run anyway: it does nothing to a window that's
+already visible, and brings one back if it got minimized somehow.
 
 Everything below was verified end to end on tuios 0.8.5 (2026-10-07). Always
 quote `"$S"` — session names contain spaces.

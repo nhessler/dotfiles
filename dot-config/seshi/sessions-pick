@@ -1,0 +1,36 @@
+#!/bin/bash
+# leader s: the session picker (sessions.sh) -- your open sessions, then a
+# new one, then every project -- in a floating pane, which Rex's init.lua
+# (session_pick) opens the instant the key is pressed, with a PATH that has
+# rex, jq and fzf. Picking a project without a session makes it. It only
+# ever calls seshi.
+#
+# Until fzf starts, the pane's terminal is in line mode, which turns an
+# early Enter into a newline -- fzf's "down" -- so switch that off first.
+stty -icrnl -echo 2>/dev/null
+. "$(dirname "$0")/sessions.sh"
+
+# Staying put: focus the pane leader s was pressed in (SESHI_FROM) before
+# this one closes. A floating pane that closes with focus hands it to a pane
+# of Rex's choosing, not the one you came from.
+stay() {
+  [ -n "${SESHI_FROM:-}" ] && "$seshi" pick go "$SESHI_FROM" --from "$SESHI_FROM" >/dev/null 2>&1
+  exit 0
+}
+
+# The pane is blank until fzf draws, so every call before it shows: the
+# action passes the session on screen in SESHI_CURRENT, which saves a round
+# trip. --no-clear: fzf leaves the list on screen when it exits, so the
+# pane keeps showing it while go_to switches, instead of flashing a blank
+# terminal; the pane closes when this ends.
+current=${SESHI_CURRENT:-$(current_session)}
+target=$(choose "$current" --no-clear) || stay
+IFS=$'\t' read -r name dir <<<"$target"
+if [ "$name" = "$current" ]; then stay; fi
+err=$(go_to "$name" "$dir" 2>&1 >/dev/null) && exit 0
+
+# Keep the pane up long enough to read why, off fzf's screen.
+tput rmcup 2>/dev/null
+printf '%s\n' "$err"
+read -r -s -n 1 -p 'Press a key to close.'
+stay

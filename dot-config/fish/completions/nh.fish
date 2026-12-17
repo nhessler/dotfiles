@@ -114,7 +114,7 @@ complete -c nh -n "__fish_seen_subcommand_from rig; and __fish_seen_subcommand_f
 # projects sub-subcommands + flags
 set -l projects_subs list ls open help
 complete -c nh -n "__fish_seen_subcommand_from projects; and not __fish_seen_subcommand_from $projects_subs" -a list -d "List projects (the default)"
-complete -c nh -n "__fish_seen_subcommand_from projects; and not __fish_seen_subcommand_from $projects_subs" -a open -d "Open a project's tuios session"
+complete -c nh -n "__fish_seen_subcommand_from projects; and not __fish_seen_subcommand_from $projects_subs" -a open -d "Open a project's session in Rex or tuios"
 complete -c nh -n "__fish_seen_subcommand_from projects; and not __fish_seen_subcommand_from $projects_subs" -a help -d "Show projects command help"
 complete -c nh -n "__fish_seen_subcommand_from projects; and not __fish_seen_subcommand_from open" -s o -l org -x -a "(command ls ~/Projects 2>/dev/null)" -d "Only projects under this org"
 complete -c nh -n "__fish_seen_subcommand_from projects; and not __fish_seen_subcommand_from open" -l no-org -d "Only registered projects outside ~/Projects"

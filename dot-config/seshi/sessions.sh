@@ -1,18 +1,13 @@
-# Shared by tsesh's scripts: sesh-style session picking for tuios, behind
-# `nh projects open` (`nh open`), leader s (pick) and leader l (last).
+# seshi's session picker, shared by its front ends: sessions-pick (leader s
+# in Rex) and open (`nh open` in Rex). Sourced, not run. It lists your
+# projects and open sessions and goes to one, and reaches the multiplexer
+# only through `seshi pick`, which lists, makes and switches sessions.
 #
-# Needs tuios 0.9.0+: `tuios switch-session --create --cwd` moves a client
-# to a session in place (creating it if needed), and `tuios new --cwd` makes
-# one in a folder. The after-attach hook (which runs on every switch) records
-# each client's current and previous session, for leader l.
-#
-# State, per client pid, in $state:
-#   client.<pid>    current=<session> prev=<session>
+# tuios's tsesh (~/.config/tsesh) sources this too, for the project list
+# and the picker's look, and redefines the four session functions marked
+# below with its own tuios versions. It goes when tuios does.
 
-state="${XDG_STATE_HOME:-$HOME/.local/state}/tsesh"
-mkdir -p "$state"
-
-here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+seshi="$HOME/.config/seshi/bin/seshi"
 
 # Projects come from nh (`nh projects`): every ~/Projects/<org>/<repo>, plus
 # the externals in nh's registry (name=path lines, e.g. BuJo). Read directly,
@@ -53,7 +48,9 @@ project_for() {
 }
 
 # Every project as name<TAB>dir: the externals, then the ~/Projects repos
-# most-used first (zoxide score; 0 if zoxide has never seen one).
+# most-used first (zoxide score; 0 if zoxide has never seen one). A repo's
+# name comes straight from its path ("org › repo", as project_for gives),
+# not a project_for per repo, to keep the picker quick.
 projects() {
   externals
   {
@@ -64,27 +61,26 @@ projects() {
     $0 == "---" { repos = 1; next }
     !repos      { s = $1; sub(/^ *[0-9.]+ /, ""); score[$0] = s; next }
                 { print ($0 in score ? score[$0] : 0), $0 }
-  ' | sort -rn | sed 's/^[0-9.]* //' |
-    while read -r dir; do project_for "$dir"; done
+  ' | sort -rn | awk -v root="$projects_root/" '{
+    sub(/^[0-9.]+ /, "")
+    split(substr($0, length(root) + 1), part, "/")
+    printf "%s › %s\t%s\n", part[1], part[2], $0
+  }'
 }
 
-sessions() { tuios ls --json 2>/dev/null | jq -r 'sort_by(-.last_active) | .[].name'; }
+# Session function (tsesh redefines it): open sessions, most recent first,
+# as name<TAB>status, the most urgent state of the session's agents -- need
+# (blocked on a question, or errored), wait (idle or done: waiting for your
+# next message), work, or none.
+session_status() { "$seshi" pick list 2>/dev/null; }
 
-has_session() { sessions | grep -qxF "$1"; }
+# Session function (tsesh redefines it): open sessions' names, most recent
+# first.
+sessions() { session_status | cut -f1; }
 
-# Open sessions, most recent first, as name<TAB>status: the most urgent state
-# of the session's agents -- need (blocked on a question, or errored), wait
-# (idle or done: waiting for your next message), work, or none.
-session_status() {
-  tuios ls --json 2>/dev/null | jq -r '
-    sort_by(-.last_active)[] |
-    [.windows[]?.agent_state // "none"] as $s |
-    [.name,
-     if   any($s[]; . == "needs_input" or . == "errored") then "need"
-     elif any($s[]; . == "idle" or . == "done")           then "wait"
-     elif any($s[]; . == "working")                       then "work"
-     else "none" end] | @tsv'
-}
+# Session function (tsesh redefines it): the session on screen in this
+# terminal, or nothing.
+current_session() { "$seshi" pick here 2>/dev/null; }
 
 # ANSI color for a session_status state. Its own function because macOS's
 # /bin/bash (3.2) can't parse a `case` inside $( ... ), where it's needed.
@@ -100,13 +96,13 @@ status_color() {
 # The picker's rows, as display<TAB>name<TAB>dir: open sessions (most recent
 # first; $1, the current one, first of all and marked ▶), each dotted in its
 # agents' color, then "+ new session", then the projects that have no
-# session yet (dir is empty
-# for an open session). Colors are slots that are true in his Monokai
-# theme: 31 pink, 33 yellow, 32 green, 90 gray (it has no red).
+# session yet (dir is empty for an open session). Colors are slots that are
+# true in his Monokai theme: 31 pink, 33 yellow, 32 green, 90 gray (it has
+# no red). The awk at the end drops repeated names, and so the projects
+# that already have a session, since sessions come first.
 picker_rows() {
-  local status open s st c name dir icon
+  local status s st c name dir icon
   status=$(session_status)
-  open=$(cut -f1 <<<"$status")
   # Current session first (a busy agent elsewhere can out-rank it on recency).
   status=$(awk -F'\t' -v cur="$1" '$1 == cur { print; next } { rest = rest $0 "\n" }
                                   END { printf "%s", rest }' <<<"$status")
@@ -123,7 +119,7 @@ picker_rows() {
     # action.
     printf '\e[36m+\e[0m new session\t+\t%s\n' "$HOME"
     projects | while IFS=$'\t' read -r name dir; do
-      grep -qxF "$name" <<<"$open" || printf '\e[90m○\e[0m %s\t%s\t%s\n' "$name" "$name" "$dir"
+      printf '\e[90m○\e[0m %s\t%s\t%s\n' "$name" "$name" "$dir"
     done
   } | awk -F'\t' '!seen[$2]++'
 }
@@ -143,12 +139,13 @@ picker_header=$'\e[31m●\e[0m needs you  \e[33m●\e[0m waiting  \e[32m●\e[0m
 # Every fzf color from his Ghostty Monokai Classic palette, so nothing falls
 # back to fzf's own 256-color defaults. ANSI slots follow the terminal's
 # palette (6 blue #66d9ef, 8 gray #6e7066, 7/15 white, 5 purple); the one
-# literal is the selected-row ground, Monokai's line highlight, the same as
-# the tuios theme's dialog surface.
+# literal is the selected-row ground, Monokai's line highlight. seshi's
+# other pickers (jobs-pick, mail-board) use the same.
 picker_colors='fg:8,fg+:15:bold,bg+:#3e3d32,hl:6,hl+:6:bold,query:15,prompt:6,pointer:6,marker:5,header:7,info:8,separator:8,scrollbar:8,spinner:6,border:8,gutter:-1'
 
 # fzf over picker rows on stdin. Prints the choice as name<TAB>dir; fails
-# if cancelled. The cursor starts below the ▶ row, if there is one.
+# if cancelled. The cursor starts below the ▶ row, if there is one. Any
+# arguments go on to fzf.
 # --sync + start (not load): keys pressed before the list is up (arrows
 # included) are applied after the cursor is placed, instead of the cursor
 # placement undoing them. fzf keeps the cursor's row as the query changes,
@@ -161,24 +158,23 @@ pick_fzf() {
   pick=$(printf '%s\n' "$rows" |
     fzf --ansi --reverse --no-sort --delimiter=$'\t' --with-nth=1 \
         --prompt='session> ' --sync --bind="start:pos($start)" --bind=change:first \
-        --header="$picker_header" --color="$picker_colors"
+        --header="$picker_header" --color="$picker_colors" "$@"
   ) || return 1
   printf '%s\n' "${pick#*$'\t'}"
 }
 
-# The whole picker, in this terminal ($1: the current session, if any).
-choose() { picker_rows "$1" | pick_fzf; }
+# The whole picker, in this terminal ($1: the current session, if any; any
+# more arguments go to fzf).
+choose() { picker_rows "$1" | pick_fzf "${@:2}"; }
 
-# Show session $1 (creating it in folder $2 if it doesn't exist; a $1 of "+"
-# always creates a new one, see new_session_name). Inside tuios -- $3 is the
-# session on screen -- the client showing $3 switches in place; outside,
-# this attaches (and so replaces this process).
+# Session function (tsesh redefines it): show session $1, making it with a
+# shell in folder $2 if it isn't there (a $1 of "+" always makes a new one,
+# see new_session_name). seshi notes the session being left -- the pane in
+# SESHI_FROM, which leader s passes, else this terminal -- lands on the
+# pane left there, or its master, and switches the app: SESHI_CLIENT, else
+# the one showing the session left.
 go_to() {
-  [ "$1" = + ] && set -- "$(new_session_name)" "$2" "$3"
-  if [ -n "$3" ]; then
-    tuios switch-session -s "$3" --create ${2:+--cwd "$2"} "$1"
-  else
-    has_session "$1" || tuios new "$1" ${2:+--cwd "$2"} --detach >/dev/null || return 1
-    exec tuios attach "$1"
-  fi
+  [ "$1" = + ] && set -- "$(new_session_name)" "$2"
+  "$seshi" pick go "$1" ${2:+--dir "$2"} ${SESHI_FROM:+--from "$SESHI_FROM"} \
+    ${SESHI_CLIENT:+--client "$SESHI_CLIENT"}
 }

@@ -492,7 +492,7 @@ key = 'prefix+s'
 type = 'popup'
 width = '64'
 height = '80%'
-command = '~/.config/tuios/tsesh/pick'
+command = '~/.config/tsesh/pick'
 # Also the popup's name and border title; the layout watcher skips windows
 # named "sessions", so keep the two in step.
 description = 'sessions'
@@ -500,7 +500,7 @@ description = 'sessions'
 [[keybindings.command]]
 key = 'prefix+l'
 type = 'shell'
-command = '~/.config/tuios/tsesh/last'
+command = '~/.config/tsesh/last'
 description = 'Last session (tsesh)'
 
 [keybindings.script]
@@ -627,7 +627,7 @@ autorun = 'ask'
 auto_review = false
 
 [hooks]
-after-attach = ['~/.config/tuios/tsesh/on-attach', '~/.config/tuios/layout/on-attach']
+after-attach = ['~/.config/tsesh/on-attach', '~/.config/tuios/layout/on-attach']
 
 [debug]
 show_key_events = false

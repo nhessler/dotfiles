@@ -32,12 +32,13 @@ whatever persona the account uses.
 ## Keep long-running work visible
 
 - Servers, watchers, test runners and any other long-running process run in
-  a terminal-multiplexer pane Nathan can see and take over (tuios or tmux),
-  never as background jobs hidden behind the prompt.
+  a pane of the multiplexer you're in (Rex or tuios; its skill has the
+  commands) that Nathan can see and take over, never as background jobs
+  hidden behind the prompt.
 - Type the command into the pane's shell so the shell outlives the process.
-- Visible means not minimized, not merely open. Nathan minimizes panes
-  between runs, so restore the pane as part of every run (tests, builds,
-  server restarts), not once per session.
+- Visible means open and tiled, not minimized. Nathan keeps these panes
+  open all the time, between runs too: never minimize one, and if you find
+  one minimized, restore it before running anything in it.
 - If no multiplexer is available, say so and ask.
 
 ## Share the browser politely
@@ -50,8 +51,10 @@ none should block another.
 - Never kill or close another session's browser.
 - If the browser is ever locked anyway ("The browser is already running"),
   find the owner with `ps`: Chrome's parent is chrome-devtools-mcp, and its
-  parent is the `claude` session. Ask that agent to let it go with
-  `tuios ask-agent` (see the tuios skill), and tell Nathan.
+  parent is the `claude` session. Ask that agent to let it go: in tuios
+  with `tuios ask-agent` (see the tuios skill), in Rex with `seshi mail
+  ask` (see the seshi skill). Never type into its pane yourself. Either way,
+  tell Nathan.
 
 ## Say clearly what you're testing
 

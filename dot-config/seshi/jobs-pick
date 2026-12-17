@@ -1,0 +1,73 @@
+#!/bin/bash
+# leader r: pick one of this project's seshi jobs -- its .seshi/ scripts --
+# and run it in its pane (`seshi run`). Enter runs it (restarting it if its
+# pane is busy), asking first for the arguments a script declares in a
+# `# seshi: args=...` line; ctrl-x stops it (`seshi stop`). Rex's init.lua
+# (jobs_pick) runs this in a floating pane, in the focused pane's folder,
+# with a PATH that has rex, jq and fzf. It only ever calls seshi.
+#
+# Until fzf starts, the pane's terminal is in line mode, which turns an
+# early Enter into a newline -- fzf's "down" -- so switch that off first.
+stty -icrnl -echo 2>/dev/null
+seshi=$(dirname "$0")/bin/seshi
+
+# However this ends, focus the pane leader r was pressed in (SESHI_FROM)
+# before the float closes: a focused float that closes hands focus to a
+# pane of Rex's choosing, not the one you came from.
+back() {
+  [ -n "${SESHI_FROM:-}" ] || return 0
+  "$seshi" pick go "$SESHI_FROM" --from "$SESHI_FROM" >/dev/null 2>&1
+}
+trap back EXIT
+
+hold() { printf '%s\n' "$1"; read -r -s -n 1 -p 'Press a key to close.'; exit 0; }
+
+# The jobs, a row each: name, state (none, idle, or running and the
+# program) and the arguments it takes, tab-separated.
+list=$("$seshi" jobs --dir "$PWD" 2>&1) || hold "${list#seshi: }"
+
+# One row per job: a dot for its pane (green: running something, gray: at
+# its prompt, hollow: no pane yet), its name and the arguments it takes,
+# and its pane's state. A function, since macOS's bash 3.2 can't parse a
+# `case` inside $( ... ).
+job_rows() {
+  local name state takes label
+  while IFS=$'\t' read -r name state takes; do
+    label="$name $(printf '\e[90m%s\e[0m' "$takes")"
+    case $state in
+      none) printf '\e[90m○\e[0m %s\t%s\t\e[90mno pane\e[0m\n' "$label" "$name" ;;
+      idle) printf '\e[90m●\e[0m %s\t%s\t\e[90midle\e[0m\n' "$label" "$name" ;;
+      *)    printf '\e[32m●\e[0m %s\t%s\t\e[32mrunning\e[0m %s\n' "$label" "$name" "${state#running }" ;;
+    esac
+  done <<<"$list"
+}
+rows=$(job_rows)
+
+# The same Monokai fzf colors as the session picker (sessions.sh).
+colors='fg:8,fg+:15:bold,bg+:#3e3d32,hl:6,hl+:6:bold,query:15,prompt:6,pointer:6,marker:5,header:7,info:8,separator:8,scrollbar:8,spinner:6,border:8,gutter:-1'
+out=$(printf '%s\n' "$rows" |
+  fzf --ansi --reverse --no-sort --delimiter=$'\t' --with-nth=1,3 --nth=1 \
+      --prompt='job> ' --expect=ctrl-x --color="$colors" \
+      --header=$'enter run (restarts it if running)  ctrl-x stop') || exit 0
+key=$(sed -n 1p <<<"$out")
+name=$(sed -n 2p <<<"$out" | cut -f2)
+[ -n "$name" ] || exit 0
+
+if [ "$key" = ctrl-x ]; then
+  echo "Stopping $name..."
+  msg=$("$seshi" stop --dir "$PWD" "$name" 2>&1) || hold "$msg"
+  exit 0
+fi
+
+# A script that takes arguments asks for them (empty runs it without).
+takes=$(awk -F'\t' -v n="$name" '$1 == n { print $3 }' <<<"$list")
+words=
+if [ -n "$takes" ]; then
+  stty echo icrnl 2>/dev/null
+  read -r -e -p "$name $takes: " words || exit 0
+fi
+echo "Starting $name $words..."
+# The words typed are the job's arguments, split on spaces, never globbed.
+set -f
+# shellcheck disable=SC2086
+msg=$("$seshi" run --no-wait --dir "$PWD" "$name" $words 2>&1) || hold "$msg"

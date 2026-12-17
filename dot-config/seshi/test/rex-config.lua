@@ -1,0 +1,3 @@
+-- The throwaway Rex server's config, for `seshi test adapter`
+-- (test/adapter.sh): nothing at all. Above all not Rex's init.lua, whose
+-- keys would be bound in it and whose watcher would start against it.
