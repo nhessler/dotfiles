@@ -93,6 +93,8 @@ dot-claude/remote-settings.json.synced-at
 dot-claude.d/*/remote-settings.json.synced-at
 dot-claude/projects/
 dot-claude.d/*/projects/
+dot-claude/rm-guard/
+dot-claude.d/*/rm-guard/
 dot-claude/session-env/
 dot-claude.d/*/session-env/
 dot-claude/sessions/
